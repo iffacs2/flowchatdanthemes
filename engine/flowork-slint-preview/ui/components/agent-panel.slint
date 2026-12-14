@@ -1,0 +1,940 @@
+import { FloworkTheme } from "../theme.slint";
+import {
+    AgentMessageItem, AgentSessionItem
+} from "../agent_chat.slint";
+
+export component AgentPanel inherits Rectangle {
+    in property <float> s: 1.0;
+    // Chat history panel glides smoothly open/closed while bottom chat input stays always visible
+    in-out property <bool> chat-history-open: false;
+    in property <string> workspace-label: "";
+    in property <string> active-session-title: "New workspace session";
+    in property <[AgentSessionItem]> chat-sessions: [];
+    in property <[AgentMessageItem]> chat-history: [];
+    in-out property <string> history-query: "";
+    in-out property <string> command-text: "";
+    in property <string> attachment-label: "";
+    in property <bool> has-attachment: false;
+    in property <bool> voice-enabled: false;
+    in property <string> notice-message: "";
+
+    callback command-submitted(string);
+    callback launch-connector();
+    callback toggle-voice();
+    callback toggle-chat();
+    callback close-chat();
+    callback new-chat();
+    callback select-session(string);
+    callback delete-session(string);
+    callback history-search-changed(string);
+    callback choose-attachment();
+    callback capture-screenshot();
+    callback copy-code(string);
+
+    in-out property <bool> sessions-open: false;
+
+    // Pure illumination intensity (0 when idle; glows ONLY on mouse hover or sound/voice — ZERO bobbing)
+    property <bool> is-hovered: card-hover.has-hover
+        || dock-hover.has-hover
+        || history-toggle-ta.has-hover
+        || sessions-toggle-ta.has-hover
+        || new-chat-ta.has-hover
+        || attachment-ta.has-hover
+        || screenshot-ta.has-hover
+        || send-ta.has-hover
+        || cmd-input.has-focus;
+    property <float> glow-intensity: root.is-hovered ? 0.78 : 0.0;
+    property <bool> is-illuminated: root.glow-intensity > 0.01;
+
+    width: 2560px * root.s;
+    height: 1080px * root.s;
+    background: transparent;
+
+    // Unconditional hover sensors
+    card-hover := TouchArea {
+        enabled: root.chat-history-open;
+        x: 2022px * root.s;
+        y: 280px * root.s;
+        width: root.chat-history-open ? (500px * root.s) : 0px;
+        height: root.chat-history-open ? (774px * root.s) : 0px;
+    }
+
+    dock-hover := TouchArea {
+        enabled: !root.chat-history-open;
+        x: 2022px * root.s;
+        y: 912px * root.s;
+        width: !root.chat-history-open ? (500px * root.s) : 0px;
+        height: !root.chat-history-open ? (142px * root.s) : 0px;
+    }
+
+    // Smoothly expanding/collapsing MR. FLOW glass card & chat history curtain (anchored at bottom dock)
+    Rectangle {
+        x: 2006px * root.s;
+        y: (root.chat-history-open ? 268px : 912px) * root.s;
+        width: 532px * root.s;
+        height: (root.chat-history-open ? 798px : 142px) * root.s;
+        clip: true;
+        background: transparent;
+        opacity: root.chat-history-open ? 1.0 : 0.0;
+
+        animate y { duration: 380ms; easing: cubic-bezier(0.22, 1.0, 0.36, 1.0); }
+        animate height { duration: 380ms; easing: cubic-bezier(0.22, 1.0, 0.36, 1.0); }
+        animate opacity { duration: 300ms; easing: cubic-bezier(0.22, 1.0, 0.36, 1.0); }
+
+        Rectangle {
+            x: -2006px * root.s;
+            y: (root.chat-history-open ? -268px : -912px) * root.s;
+            width: 2560px * root.s;
+            height: 1080px * root.s;
+            background: transparent;
+
+            animate y { duration: 380ms; easing: cubic-bezier(0.22, 1.0, 0.36, 1.0); }
+
+            // Main translucent right glass card matching LENGKAP.jpeg
+            Rectangle {
+                x: 2022px * root.s;
+                y: 280px * root.s;
+                width: 500px * root.s;
+                height: 774px * root.s;
+                border-radius: 22px * root.s;
+                background: @linear-gradient(180deg, FloworkTheme.surface-card-top 0%, FloworkTheme.surface-card-bot 100%);
+                border-width: 1.4px * root.s;
+                border-color: root.is-illuminated ? #67e8f9cc : #82b5d844;
+                drop-shadow-blur: root.is-illuminated ? (38px * root.s) : (26px * root.s);
+                drop-shadow-color: root.is-illuminated ? #38bdf855 : #02060cbb;
+
+                animate border-color { duration: 220ms; easing: cubic-bezier(0.22, 1.0, 0.36, 1.0); }
+            }
+
+            // Stationary radial illumination halo behind the orb (NO movement, opacity only)
+            Rectangle {
+                x: 2134px * root.s;
+                y: 295px * root.s;
+                width: 276px * root.s;
+                height: 270px * root.s;
+                border-radius: 138px * root.s;
+                background: @radial-gradient(circle, #7df5ff70 0%, #a78bfa38 46%, #0ea5e900 72%);
+                opacity: root.glow-intensity;
+
+                animate opacity { duration: 220ms; easing: ease-out; }
+            }
+
+            // Compact iridescent orb, centered above the chat history.
+            Image {
+                x: 910px * root.s;
+                y: 124px * root.s;
+                width: 1536px * root.s;
+                height: 648px * root.s;
+                source: @image-url("../../assets/spatial-theme/orb-fluid.png");
+                image-fit: fill;
+                opacity: root.is-illuminated ? 1.0 : 0.78;
+
+                animate opacity { duration: 220ms; easing: ease-out; }
+            }
+
+            // MR. FLOW heading + Fluid Agent // Active subtitle layer
+            Image {
+                x: 646px * root.s;
+                y: 56px * root.s;
+                width: 1792px * root.s;
+                height: 756px * root.s;
+                source: @image-url("../../assets/spatial-theme/agent-title.png");
+                image-fit: fill;
+                opacity: root.is-illuminated ? 1.0 : 0.88;
+
+                animate opacity { duration: 220ms; easing: ease-out; }
+            }
+
+            // Close chat history button in top-right corner of MR. FLOW card
+            Rectangle {
+                x: 2456px * root.s;
+                y: 298px * root.s;
+                width: 44px * root.s;
+                height: 32px * root.s;
+                border-radius: 8px * root.s;
+                background: close-history-ta.has-hover ? #67e8f928 : #0d182499;
+                border-width: 1px * root.s;
+                border-color: close-history-ta.has-hover ? #67e8f9aa : #7da6c444;
+
+                Path {
+                    x: 12px * root.s;
+                    y: 8px * root.s;
+                    width: 20px * root.s;
+                    height: 16px * root.s;
+                    viewbox-x: 0;
+                    viewbox-y: 0;
+                    viewbox-width: 20;
+                    viewbox-height: 16;
+                    fill: transparent;
+                    stroke: close-history-ta.has-hover ? #a5f3fc : #94a3b8;
+                    stroke-width: 2.2px * root.s;
+
+                    MoveTo { x: 4; y: 5; }
+                    LineTo { x: 10; y: 11; }
+                    LineTo { x: 16; y: 5; }
+                }
+
+                close-history-ta := TouchArea {
+                    enabled: root.chat-history-open;
+                    mouse-cursor: pointer;
+                    clicked => { root.close-chat(); }
+                }
+            }
+
+            // Conversation or searchable session history inside the Spatial card.
+            Rectangle {
+                x: 2048px * root.s;
+                y: 684px * root.s;
+                width: 448px * root.s;
+                height: 252px * root.s;
+                border-radius: 12px * root.s;
+                background: #14202ed8;
+                border-width: 1px * root.s;
+                border-color: root.is-illuminated ? #67e8f977 : #7da6c444;
+                clip: true;
+
+                animate border-color { duration: 220ms; easing: ease-out; }
+
+                if !root.sessions-open : Flickable {
+                    x: 10px * root.s;
+                    y: 8px * root.s;
+                    width: parent.width - 20px * root.s;
+                    height: parent.height - 16px * root.s;
+                    content-height: conversation-col.preferred-height;
+
+                    conversation-col := VerticalLayout {
+                        width: 428px * root.s;
+                        spacing: 6px * root.s;
+
+                        if root.chat-history.length == 0 : Text {
+                            width: parent.width;
+                            text: "Mulai percakapan dengan Mr. Flow...";
+                            color: #94a3b8;
+                            font-family: FloworkTheme.font-body;
+                            font-size: 13px * root.s;
+                            wrap: word-wrap;
+                        }
+
+                        for msg in root.chat-history : Rectangle {
+                            width: parent.width;
+                            border-radius: 8px * root.s;
+                            background: msg.is-user ? #0e2436cc : #19293acc;
+                            border-width: 1px * root.s;
+                            border-color: msg.is-user ? #38bdf844 : #7da6c428;
+
+                            VerticalLayout {
+                                padding: 8px * root.s;
+                                spacing: 5px * root.s;
+
+                                HorizontalLayout {
+                                    spacing: 6px * root.s;
+
+                                    Text {
+                                        horizontal-stretch: 1;
+                                        text: msg.is-user ? "YOU" : "MR. FLOW";
+                                        color: msg.is-user ? #7eeeff : #94a3b8;
+                                        font-family: FloworkTheme.font-ui;
+                                        font-size: 10px * root.s;
+                                        font-weight: 700;
+                                    }
+
+                                    Text {
+                                        text: msg.timestamp-display;
+                                        color: #718096;
+                                        font-family: FloworkTheme.font-ui;
+                                        font-size: 9px * root.s;
+                                    }
+                                }
+
+                                if msg.attachment-label != "" : Text {
+                                    width: parent.width;
+                                    text: "Lampiran: " + msg.attachment-label;
+                                    color: #67e8f9;
+                                    font-family: FloworkTheme.font-ui;
+                                    font-size: 10px * root.s;
+                                    wrap: word-wrap;
+                                }
+
+                                Text {
+                                    width: parent.width;
+                                    text: msg.body;
+                                    color: #ddebf5;
+                                    font-family: FloworkTheme.font-body;
+                                    font-size: 13px * root.s;
+                                    wrap: word-wrap;
+                                }
+
+                                if msg.checklist-text != "" : Text {
+                                    width: parent.width;
+                                    text: msg.checklist-text;
+                                    color: #a5f3fc;
+                                    font-family: FloworkTheme.font-body;
+                                    font-size: 11px * root.s;
+                                    wrap: word-wrap;
+                                }
+
+                                if msg.activity-text != "" : Rectangle {
+                                    width: parent.width;
+                                    border-radius: 6px * root.s;
+                                    background: #0a111bd9;
+                                    border-width: 1px * root.s;
+                                    border-color: #22d3ee33;
+
+                                    VerticalLayout {
+                                        padding: 5px * root.s;
+
+                                        Text {
+                                            width: parent.width;
+                                            text: msg.activity-text;
+                                            color: #67e8f9;
+                                            font-family: FloworkTheme.font-body;
+                                            font-size: 10px * root.s;
+                                            wrap: word-wrap;
+                                        }
+                                    }
+                                }
+
+                                if msg.code-snippet != "" : Rectangle {
+                                    width: parent.width;
+                                    border-radius: 6px * root.s;
+                                    background: #0a111bd9;
+                                    border-width: 1px * root.s;
+                                    border-color: #7da6c433;
+
+                                    VerticalLayout {
+                                        padding: 6px * root.s;
+                                        spacing: 4px * root.s;
+
+                                        HorizontalLayout {
+                                            Text {
+                                                horizontal-stretch: 1;
+                                                text: msg.code-lang == "" ? "CODE" : msg.code-lang;
+                                                color: #94a3b8;
+                                                font-family: FloworkTheme.font-ui;
+                                                font-size: 9px * root.s;
+                                            }
+
+                                            Rectangle {
+                                                width: 42px * root.s;
+                                                height: 20px * root.s;
+                                                border-radius: 4px * root.s;
+                                                background: copy-code-ta.has-hover ? #67e8f933 : #67e8f914;
+
+                                                Text {
+                                                    width: parent.width;
+                                                    height: parent.height;
+                                                    text: "Copy";
+                                                    color: #7eeeff;
+                                                    font-family: FloworkTheme.font-ui;
+                                                    font-size: 10px * root.s;
+                                                    horizontal-alignment: center;
+                                                    vertical-alignment: center;
+                                                }
+
+                                                copy-code-ta := TouchArea {
+                                                    mouse-cursor: pointer;
+                                                    clicked => { root.copy-code(msg.code-snippet); }
+                                                }
+                                            }
+                                        }
+
+                                        Text {
+                                            width: parent.width;
+                                            text: msg.code-snippet;
+                                            color: #a5f3fc;
+                                            font-family: "monospace";
+                                            font-size: 10px * root.s;
+                                            wrap: word-wrap;
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if root.sessions-open : VerticalLayout {
+                    x: 10px * root.s;
+                    y: 8px * root.s;
+                    width: parent.width - 20px * root.s;
+                    height: parent.height - 16px * root.s;
+                    spacing: 6px * root.s;
+
+                    Rectangle {
+                        height: 30px * root.s;
+                        border-radius: 6px * root.s;
+                        background: #0d182499;
+                        border-width: 1px * root.s;
+                        border-color: #7da6c444;
+
+                        if root.history-query == "" : Text {
+                            x: 8px * root.s;
+                            width: parent.width - 16px * root.s;
+                            height: parent.height;
+                            text: "Cari percakapan...";
+                            color: #718096;
+                            font-family: FloworkTheme.font-ui;
+                            font-size: 11px * root.s;
+                            vertical-alignment: center;
+                        }
+
+                        history-input := TextInput {
+                            x: 8px * root.s;
+                            width: parent.width - 16px * root.s;
+                            height: parent.height;
+                            text <=> root.history-query;
+                            color: #ddebf5;
+                            font-family: FloworkTheme.font-ui;
+                            font-size: 11px * root.s;
+                            vertical-alignment: center;
+                            single-line: true;
+                            edited => { root.history-search-changed(self.text); }
+                        }
+                    }
+
+                    Flickable {
+                        vertical-stretch: 1;
+                        content-height: max(self.height, root.chat-sessions.length * 38px * root.s);
+
+                        VerticalLayout {
+                            width: 428px * root.s;
+                            spacing: 3px * root.s;
+
+                            if root.chat-sessions.length == 0 : Text {
+                                width: parent.width;
+                                text: "Tidak ada chat yang cocok.";
+                                color: #94a3b8;
+                                font-family: FloworkTheme.font-body;
+                                font-size: 12px * root.s;
+                            }
+
+                            for session in root.chat-sessions : Rectangle {
+                                height: 35px * root.s;
+                                border-radius: 6px * root.s;
+                                background: session.active ? #67e8f91c
+                                    : session-row-ta.has-hover ? #67e8f910 : transparent;
+                                border-width: session.active ? 1px * root.s : 0px;
+                                border-color: #67e8f955;
+
+                                HorizontalLayout {
+                                    padding-left: 8px * root.s;
+                                    padding-right: 5px * root.s;
+                                    spacing: 5px * root.s;
+
+                                    Rectangle {
+                                        width: parent.width - 30px * root.s;
+                                        height: parent.height;
+                                        background: transparent;
+
+                                        VerticalLayout {
+                                            alignment: center;
+                                            spacing: 1px * root.s;
+
+                                            Text {
+                                                width: parent.width;
+                                                text: session.title;
+                                                color: session.active ? #eaf5ff : #cbd5e1;
+                                                font-family: FloworkTheme.font-ui;
+                                                font-size: 11px * root.s;
+                                                font-weight: session.active ? 600 : 400;
+                                                overflow: elide;
+                                            }
+
+                                            Text {
+                                                text: session.updated-display;
+                                                color: #718096;
+                                                font-family: FloworkTheme.font-ui;
+                                                font-size: 9px * root.s;
+                                            }
+                                        }
+
+                                        session-row-ta := TouchArea {
+                                            mouse-cursor: pointer;
+                                            clicked => {
+                                                root.sessions-open = false;
+                                                root.select-session(session.id);
+                                            }
+                                        }
+                                    }
+
+                                    Rectangle {
+                                        width: 24px * root.s;
+                                        height: 24px * root.s;
+                                        border-radius: 4px * root.s;
+                                        background: delete-session-ta.has-hover ? #f871712b : transparent;
+
+                                        Text {
+                                            width: parent.width;
+                                            height: parent.height;
+                                            text: "×";
+                                            color: delete-session-ta.has-hover ? #fca5a5 : #94a3b8;
+                                            font-family: FloworkTheme.font-ui;
+                                            font-size: 16px * root.s;
+                                            horizontal-alignment: center;
+                                            vertical-alignment: center;
+                                        }
+
+                                        delete-session-ta := TouchArea {
+                                            mouse-cursor: pointer;
+                                            clicked => { root.delete-session(session.id); }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+            }
+        }
+    }
+
+    Rectangle {
+        x: 2048px * root.s;
+        y: 608px * root.s;
+        width: 448px * root.s;
+        height: 24px * root.s;
+        background: transparent;
+
+        Text {
+            x: 2px * root.s;
+            y: 0px;
+            width: parent.width - 4px * root.s;
+            height: parent.height;
+            text: "Session: " + root.active-session-title;
+            color: #d7e7f3;
+            font-family: FloworkTheme.font-ui;
+            font-size: 12px * root.s;
+            font-weight: 600;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+    }
+
+    Rectangle {
+        x: 2048px * root.s;
+        y: 636px * root.s;
+        width: 448px * root.s;
+        height: 32px * root.s;
+        background: transparent;
+
+        Rectangle {
+            x: 0px;
+            y: 4px * root.s;
+            width: 54px * root.s;
+            height: 28px * root.s;
+            border-radius: 6px * root.s;
+            background: sessions-toggle-ta.has-hover || root.sessions-open ? #67e8f92a : #67e8f910;
+
+            Text {
+                width: parent.width;
+                height: parent.height;
+                text: root.sessions-open ? "Back" : "Chats";
+                color: #a5f3fc;
+                font-family: FloworkTheme.font-ui;
+                font-size: 10px * root.s;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+
+            sessions-toggle-ta := TouchArea {
+                mouse-cursor: pointer;
+                clicked => {
+                    root.sessions-open = !root.sessions-open;
+                }
+            }
+        }
+
+        Rectangle {
+            x: 60px * root.s;
+            y: 4px * root.s;
+            width: 78px * root.s;
+            height: 28px * root.s;
+            border-radius: 6px * root.s;
+            background: connector-menu-ta.has-hover ? #67e8f933 : #67e8f918;
+
+            Text {
+                width: parent.width;
+                height: parent.height;
+                text: "Connector";
+                color: #7eeeff;
+                font-family: FloworkTheme.font-ui;
+                font-size: 9px * root.s;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+
+            connector-menu-ta := TouchArea {
+                mouse-cursor: pointer;
+                clicked => {
+                    root.sessions-open = false;
+                    root.launch-connector();
+                }
+            }
+        }
+
+        Rectangle {
+            x: 142px * root.s;
+            y: 4px * root.s;
+            width: 54px * root.s;
+            height: 28px * root.s;
+            border-radius: 6px * root.s;
+            background: root.voice-enabled ? #67e8f933 : (voice-menu-ta.has-hover ? #67e8f918 : transparent);
+
+            Text {
+                width: parent.width;
+                height: parent.height;
+                text: root.voice-enabled ? "Voice On" : "Voice";
+                color: #7eeeff;
+                font-family: FloworkTheme.font-ui;
+                font-size: 10px * root.s;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+
+            voice-menu-ta := TouchArea {
+                mouse-cursor: pointer;
+                clicked => {
+                    root.sessions-open = false;
+                    root.toggle-voice();
+                }
+            }
+        }
+
+        Rectangle {
+            x: 202px * root.s;
+            y: 4px * root.s;
+            width: 60px * root.s;
+            height: 28px * root.s;
+            border-radius: 6px * root.s;
+            background: new-chat-ta.has-hover ? #67e8f933 : #67e8f918;
+
+            Text {
+                width: parent.width;
+                height: parent.height;
+                text: "+ New";
+                color: #7eeeff;
+                font-family: FloworkTheme.font-ui;
+                font-size: 10px * root.s;
+                font-weight: 600;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+
+            new-chat-ta := TouchArea {
+                mouse-cursor: pointer;
+                clicked => {
+                    root.sessions-open = false;
+                    root.new-chat();
+                }
+            }
+        }
+    }
+
+    if root.notice-message != "" : Text {
+        x: 2050px * root.s;
+        y: 942px * root.s;
+        width: 440px * root.s;
+        height: 24px * root.s;
+        text: root.notice-message;
+        color: #fbbf24;
+        font-family: FloworkTheme.font-ui;
+        font-size: 10px * root.s;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+
+    if root.notice-message == "" && root.has-attachment : Text {
+        x: 2050px * root.s;
+        y: 942px * root.s;
+        width: 440px * root.s;
+        height: 24px * root.s;
+        text: "Attached: " + root.attachment-label;
+        color: #67e8f9;
+        font-family: FloworkTheme.font-ui;
+        font-size: 10px * root.s;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+
+    // Compact Dock Backing + Expand History Header Strip (cross-fades smoothly when Chat History closes)
+    Rectangle {
+        x: 2022px * root.s;
+        y: 912px * root.s;
+        width: 500px * root.s;
+        height: 142px * root.s;
+        border-radius: 18px * root.s;
+        background: @linear-gradient(180deg, #162434dd 0%, #0b141ef0 100%);
+        border-width: 1.4px * root.s;
+        border-color: root.is-illuminated ? #67e8f9cc : #82b5d844;
+        drop-shadow-blur: root.is-illuminated ? (32px * root.s) : (20px * root.s);
+        drop-shadow-color: root.is-illuminated ? #38bdf855 : #02060cbb;
+        opacity: root.chat-history-open ? 0.0 : 1.0;
+
+        animate opacity { duration: 260ms; easing: cubic-bezier(0.22, 1.0, 0.36, 1.0); }
+        animate border-color { duration: 220ms; easing: ease-out; }
+
+        Rectangle {
+            x: 16px * root.s;
+            y: 10px * root.s;
+            width: parent.width - 32px * root.s;
+            height: 36px * root.s;
+            border-radius: 9px * root.s;
+            background: open-strip-ta.has-hover ? #67e8f91c : transparent;
+
+            Rectangle {
+                x: 10px * root.s;
+                y: 13px * root.s;
+                width: 10px * root.s;
+                height: 10px * root.s;
+                border-radius: 5px * root.s;
+                background: root.is-illuminated ? #7eeeff : #38bdf8;
+            }
+
+            Text {
+                x: 28px * root.s;
+                y: 0px;
+                height: 100%;
+                text: "MR. FLOW  ·  Histori Chat";
+                color: root.is-illuminated ? #eaf5ff : #cbd5e1;
+                font-family: FloworkTheme.font-ui;
+                font-size: 16px * root.s;
+                font-weight: 600;
+                vertical-alignment: center;
+            }
+
+            Path {
+                x: parent.width - 28px * root.s;
+                y: 10px * root.s;
+                width: 18px * root.s;
+                height: 16px * root.s;
+                viewbox-x: 0;
+                viewbox-y: 0;
+                viewbox-width: 20;
+                viewbox-height: 16;
+                fill: transparent;
+                stroke: open-strip-ta.has-hover ? #7eeeff : #94a3b8;
+                stroke-width: 2.2px * root.s;
+
+                MoveTo { x: 4; y: 11; }
+                LineTo { x: 10; y: 5; }
+                LineTo { x: 16; y: 11; }
+            }
+
+            open-strip-ta := TouchArea {
+                enabled: !root.chat-history-open;
+                mouse-cursor: pointer;
+                clicked => { root.toggle-chat(); }
+            }
+        }
+    }
+
+    // Pre-aligned bottom command input frame PNG (ALWAYS VISIBLE)
+    Image {
+        x: 0px;
+        y: 0px;
+        width: 2560px * root.s;
+        height: 1080px * root.s;
+        source: @image-url("../../assets/spatial-theme/agent-input-frame.png");
+        image-fit: fill;
+    }
+
+    // Live message input with file, screenshot, history, and send actions.
+    Rectangle {
+        x: 2050px * root.s;
+        y: 974px * root.s;
+        width: 444px * root.s;
+        height: 48px * root.s;
+        border-radius: 9px * root.s;
+        background: #121e2b;
+        border-width: cmd-input.has-focus ? (1.2px * root.s) : 0px;
+        border-color: #67e8f9aa;
+
+        if root.command-text == "" : Text {
+            x: 14px * root.s;
+            y: 0px;
+            width: parent.width - 174px * root.s;
+            height: 100%;
+            text: "Message Mr. Flow...";
+            color: #8fa6ba;
+            font-family: FloworkTheme.font-body;
+            font-size: 15px * root.s;
+            vertical-alignment: center;
+        }
+
+        cmd-input := TextInput {
+            x: 14px * root.s;
+            y: 0px;
+            width: parent.width - 174px * root.s;
+            height: 100%;
+            text <=> root.command-text;
+            color: FloworkTheme.text-primary;
+            font-family: FloworkTheme.font-body;
+            font-size: 15px * root.s;
+            vertical-alignment: center;
+            single-line: true;
+            selection-background-color: #38bdf866;
+            selection-foreground-color: #ffffff;
+
+            accepted => {
+                root.sessions-open = false;
+                root.command-submitted(self.text);
+            }
+        }
+
+        Rectangle {
+            x: parent.width - 164px * root.s;
+            y: 7px * root.s;
+            width: 34px * root.s;
+            height: 34px * root.s;
+            border-radius: 6px * root.s;
+            background: root.has-attachment ? #67e8f933 : (attachment-ta.has-hover ? #67e8f918 : transparent);
+
+            Path {
+                x: 8px * root.s;
+                y: 6px * root.s;
+                width: 18px * root.s;
+                height: 22px * root.s;
+                viewbox-x: 0;
+                viewbox-y: 0;
+                viewbox-width: 20;
+                viewbox-height: 24;
+                fill: transparent;
+                stroke: root.has-attachment ? #7eeeff : #94a3b8;
+                stroke-width: 2px * root.s;
+
+                MoveTo { x: 7; y: 17; }
+                LineTo { x: 15; y: 9; }
+                ArcTo { x: 18; y: 12; radius-x: 2; radius-y: 2; sweep: true; }
+                LineTo { x: 10; y: 20; }
+                ArcTo { x: 4; y: 14; radius-x: 4; radius-y: 4; sweep: false; }
+                LineTo { x: 12; y: 6; }
+                ArcTo { x: 18; y: 12; radius-x: 4; radius-y: 4; sweep: true; }
+            }
+
+            attachment-ta := TouchArea {
+                mouse-cursor: pointer;
+                clicked => { root.choose-attachment(); }
+            }
+        }
+
+        Rectangle {
+            x: parent.width - 122px * root.s;
+            y: 7px * root.s;
+            width: 34px * root.s;
+            height: 34px * root.s;
+            border-radius: 6px * root.s;
+            background: screenshot-ta.has-hover ? #67e8f933 : #67e8f918;
+
+            Path {
+                x: 7px * root.s;
+                y: 8px * root.s;
+                width: 20px * root.s;
+                height: 18px * root.s;
+                viewbox-x: 0;
+                viewbox-y: 0;
+                viewbox-width: 24;
+                viewbox-height: 20;
+                fill: transparent;
+                stroke: #94a3b8;
+                stroke-width: 2px * root.s;
+
+                MoveTo { x: 3; y: 5; }
+                LineTo { x: 7; y: 5; }
+                LineTo { x: 9; y: 2; }
+                LineTo { x: 15; y: 2; }
+                LineTo { x: 17; y: 5; }
+                LineTo { x: 21; y: 5; }
+                LineTo { x: 21; y: 17; }
+                LineTo { x: 3; y: 17; }
+                Close {}
+            }
+
+            screenshot-ta := TouchArea {
+                mouse-cursor: pointer;
+                clicked => { root.capture-screenshot(); }
+            }
+        }
+
+        // Collapse the expanded conversation to the compact dock.
+        Rectangle {
+            x: parent.width - 80px * root.s;
+            y: 7px * root.s;
+            width: 34px * root.s;
+            height: 34px * root.s;
+            border-radius: 6px * root.s;
+            background: root.chat-history-open ? #67e8f92a : (history-toggle-ta.has-hover ? #67e8f918 : transparent);
+
+            animate background { duration: 160ms; easing: ease-out; }
+
+            Path {
+                x: 7px * root.s;
+                y: 8px * root.s;
+                width: 20px * root.s;
+                height: 18px * root.s;
+                viewbox-x: 0;
+                viewbox-y: 0;
+                viewbox-width: 20;
+                viewbox-height: 18;
+                stroke: root.chat-history-open ? #7eeeff : #94a3b8;
+                stroke-width: 2px * root.s;
+                fill: transparent;
+
+                MoveTo { x: 2; y: 3; }
+                LineTo { x: 18; y: 3; }
+                LineTo { x: 18; y: 13; }
+                LineTo { x: 8; y: 13; }
+                LineTo { x: 4; y: 16; }
+                LineTo { x: 4; y: 13; }
+                LineTo { x: 2; y: 13; }
+                Close {}
+            }
+
+            history-toggle-ta := TouchArea {
+                mouse-cursor: pointer;
+                clicked => { root.toggle-chat(); }
+            }
+        }
+
+        // Send the current prompt.
+        Rectangle {
+            x: parent.width - 42px * root.s;
+            y: 7px * root.s;
+            width: 34px * root.s;
+            height: 34px * root.s;
+            border-radius: 6px * root.s;
+            background: send-ta.has-hover ? #67e8f933 : #67e8f918;
+
+            animate background { duration: 160ms; easing: ease-out; }
+
+            Path {
+                x: 8px * root.s;
+                y: 8px * root.s;
+                width: 18px * root.s;
+                height: 18px * root.s;
+                viewbox-x: 0;
+                viewbox-y: 0;
+                viewbox-width: 24;
+                viewbox-height: 24;
+                stroke: #7eeeff;
+                stroke-width: 1.8px * root.s;
+                fill: transparent;
+
+                MoveTo { x: 3; y: 11; }
+                LineTo { x: 21; y: 3; }
+                LineTo { x: 14; y: 21; }
+                LineTo { x: 11; y: 14; }
+                LineTo { x: 3; y: 11; }
+            }
+
+            send-ta := TouchArea {
+                enabled: root.command-text != "";
+                mouse-cursor: pointer;
+                clicked => {
+                    root.sessions-open = false;
+                    root.command-submitted(root.command-text);
+                }
+            }
+        }
+    }
+}

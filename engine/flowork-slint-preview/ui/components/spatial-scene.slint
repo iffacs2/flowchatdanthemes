@@ -1,0 +1,318 @@
+export component SpatialLayerItem inherits Rectangle {
+    in property <float> s: 1.0;
+    in property <image> layer-image;
+    // Non-overlapping hover hitbox coordinates on 2560x1080 canvas
+    in property <length> hit-x: 0px;
+    in property <length> hit-y: 0px;
+    in property <length> hit-w: 0px;
+    in property <length> hit-h: 0px;
+    // Localized radial illumination box behind the layer when hovered
+    in property <length> glow-x: 0px;
+    in property <length> glow-y: 0px;
+    in property <length> glow-w: 0px;
+    in property <length> glow-h: 0px;
+    // Optional left clip boundary (e.g. 1260px for scene-pads-right to prevent overlap)
+    in property <length> clip-left: 0px;
+
+    out property <bool> hovered: ta.has-hover;
+
+    width: 2560px * root.s;
+    height: 1080px * root.s;
+    background: transparent;
+
+    // Localized cyan radial illumination when mouse hovers over this layer
+    if root.glow-w > 0px : Rectangle {
+        x: root.glow-x * root.s;
+        y: root.glow-y * root.s;
+        width: root.glow-w * root.s;
+        height: root.glow-h * root.s;
+        border-radius: (min(root.glow-w, root.glow-h) / 2) * root.s;
+        background: @radial-gradient(circle, #67e8f955 0%, #38bdf822 45%, #0ea5e900 72%);
+        opacity: ta.has-hover ? 1.0 : 0.0;
+
+        animate opacity { duration: 150ms; easing: ease-out; }
+    }
+
+    // Clipped image container (ensures 0% pixel overlap on adjacent layers)
+    Rectangle {
+        x: root.clip-left * root.s;
+        y: 0px;
+        width: (2560px - root.clip-left) * root.s;
+        height: 1080px * root.s;
+        clip: true;
+        background: transparent;
+
+        Image {
+            x: -root.clip-left * root.s;
+            y: 0px;
+            width: 2560px * root.s;
+            height: 1080px * root.s;
+            source: root.layer-image;
+            image-fit: fill;
+            opacity: ta.has-hover ? 1.0 : 0.76;
+
+            animate opacity { duration: 150ms; easing: ease-out; }
+        }
+
+        // Extra luminance highlight pass strictly when hovered
+        if ta.has-hover : Image {
+            x: -root.clip-left * root.s;
+            y: 0px;
+            width: 2560px * root.s;
+            height: 1080px * root.s;
+            source: root.layer-image;
+            image-fit: fill;
+            opacity: 0.45;
+        }
+    }
+
+    // Dedicated non-overlapping hover sensor
+    ta := TouchArea {
+        x: root.hit-x * root.s;
+        y: root.hit-y * root.s;
+        width: root.hit-w * root.s;
+        height: root.hit-h * root.s;
+        mouse-cursor: pointer;
+    }
+}
+
+// Individual optical fiber strand that illuminates ONE-BY-ONE on mouse hover (never as a group)
+component FiberCableStrand inherits Rectangle {
+    in property <float> s: 1.0;
+    in property <float> x0;
+    in property <float> y0;
+    in property <float> cx1;
+    in property <float> cy1;
+    in property <float> cx2;
+    in property <float> cy2;
+    in property <float> x1;
+    in property <float> y1;
+    in property <float> spark-x;
+    in property <float> spark-y;
+    in property <color> glow-color: #38e8ff;
+    in property <color> core-color: #e8ffff;
+
+    property <bool> lit: ta-mid.has-hover || ta-start.has-hover || ta-end.has-hover;
+
+    width: 2560px * root.s;
+    height: 1080px * root.s;
+    background: transparent;
+
+    // Outer optical glow aura for this single strand
+    Path {
+        width: 100%;
+        height: 100%;
+        viewbox-x: 0;
+        viewbox-y: 0;
+        viewbox-width: 2560;
+        viewbox-height: 1080;
+        fill: transparent;
+        stroke: root.glow-color;
+        stroke-width: 11px * root.s;
+        opacity: root.lit ? 0.56 : 0.0;
+
+        animate opacity { duration: 140ms; easing: ease-out; }
+
+        MoveTo { x: root.x0; y: root.y0; }
+        CubicTo {
+            control-1-x: root.cx1;
+            control-1-y: root.cy1;
+            control-2-x: root.cx2;
+            control-2-y: root.cy2;
+            x: root.x1;
+            y: root.y1;
+        }
+    }
+
+    // Sharp illuminated filament core for this single strand
+    Path {
+        width: 100%;
+        height: 100%;
+        viewbox-x: 0;
+        viewbox-y: 0;
+        viewbox-width: 2560;
+        viewbox-height: 1080;
+        fill: transparent;
+        stroke: root.core-color;
+        stroke-width: 3.2px * root.s;
+        opacity: root.lit ? 1.0 : 0.0;
+
+        animate opacity { duration: 140ms; easing: ease-out; }
+
+        MoveTo { x: root.x0; y: root.y0; }
+        CubicTo {
+            control-1-x: root.cx1;
+            control-1-y: root.cy1;
+            control-2-x: root.cx2;
+            control-2-y: root.cy2;
+            x: root.x1;
+            y: root.y1;
+        }
+    }
+
+    // Focal node spark on this individual cable when hovered
+    Rectangle {
+        x: (root.spark-x - 16) * 1px * root.s;
+        y: (root.spark-y - 16) * 1px * root.s;
+        width: 32px * root.s;
+        height: 32px * root.s;
+        border-radius: 16px * root.s;
+        background: @radial-gradient(circle, root.core-color 0%, root.glow-color 42%, #00000000 100%);
+        opacity: root.lit ? 0.95 : 0.0;
+
+        animate opacity { duration: 140ms; easing: ease-out; }
+    }
+
+    // 3 tight per-strand waypoint sensors along this exact curve
+    ta-start := TouchArea {
+        x: ((root.x0 + root.spark-x) / 2 - 22) * 1px * root.s;
+        y: ((root.y0 + root.spark-y) / 2 - 18) * 1px * root.s;
+        width: 44px * root.s;
+        height: 36px * root.s;
+        mouse-cursor: pointer;
+    }
+
+    ta-mid := TouchArea {
+        x: (root.spark-x - 24) * 1px * root.s;
+        y: (root.spark-y - 18) * 1px * root.s;
+        width: 48px * root.s;
+        height: 36px * root.s;
+        mouse-cursor: pointer;
+    }
+
+    ta-end := TouchArea {
+        x: ((root.spark-x + root.x1) / 2 - 22) * 1px * root.s;
+        y: ((root.spark-y + root.y1) / 2 - 18) * 1px * root.s;
+        width: 44px * root.s;
+        height: 36px * root.s;
+        mouse-cursor: pointer;
+    }
+}
+
+export component SpatialScene inherits Rectangle {
+    in property <float> s: 1.0;
+
+    width: 2560px * root.s;
+    height: 1080px * root.s;
+    background: transparent;
+
+    // Layer 0: Clean dark atmospheric sky backdrop (no baked grid/cubes)
+    Image {
+        x: 0px;
+        y: 0px;
+        width: parent.width;
+        height: parent.height;
+        source: @image-url("../../assets/spatial-theme/scene-backdrop.jpeg");
+        image-fit: fill;
+    }
+
+    // Layer 1: Isometric perspective floor grid
+    SpatialLayerItem {
+        s: root.s;
+        layer-image: @image-url("../../assets/spatial-theme/scene-grid.png");
+        hit-x: 560px; hit-y: 905px; hit-w: 520px; hit-h: 165px;
+        glow-x: 460px; glow-y: 680px; glow-w: 1640px; glow-h: 380px;
+    }
+
+    // Layer 2: Bottom-left stepped terraced platform
+    SpatialLayerItem {
+        s: root.s;
+        layer-image: @image-url("../../assets/spatial-theme/scene-terrace.png");
+        hit-x: 20px; hit-y: 912px; hit-w: 540px; hit-h: 162px;
+        glow-x: 0px; glow-y: 780px; glow-w: 620px; glow-h: 300px;
+    }
+
+    // Layer 3: Center-left contour hill
+    SpatialLayerItem {
+        s: root.s;
+        layer-image: @image-url("../../assets/spatial-theme/scene-hill-left.png");
+        hit-x: 1070px; hit-y: 405px; hit-w: 345px; hit-h: 92px;
+        glow-x: 780px; glow-y: 400px; glow-w: 720px; glow-h: 240px;
+    }
+
+    // Layer 4: Center-right contour ridge
+    SpatialLayerItem {
+        s: root.s;
+        layer-image: @image-url("../../assets/spatial-theme/scene-hill-right.png");
+        hit-x: 1808px; hit-y: 530px; hit-w: 204px; hit-h: 155px;
+        glow-x: 1440px; glow-y: 500px; glow-w: 600px; glow-h: 210px;
+    }
+
+    // Layer 5: Bottom-center soft glow mound
+    SpatialLayerItem {
+        s: root.s;
+        layer-image: @image-url("../../assets/spatial-theme/scene-mound.png");
+        hit-x: 1090px; hit-y: 775px; hit-w: 360px; hit-h: 280px;
+        glow-x: 1060px; glow-y: 730px; glow-w: 760px; glow-h: 330px;
+    }
+
+    // Layer 6: Left isometric glass cubes + integrated left base pad
+    SpatialLayerItem {
+        s: root.s;
+        layer-image: @image-url("../../assets/spatial-theme/scene-cubes-left.png");
+        hit-x: 520px; hit-y: 392px; hit-w: 530px; hit-h: 498px;
+        glow-x: 500px; glow-y: 380px; glow-w: 590px; glow-h: 530px;
+    }
+
+    // Layer 7: Right isometric glass cube towers
+    SpatialLayerItem {
+        s: root.s;
+        layer-image: @image-url("../../assets/spatial-theme/scene-cubes-right.png");
+        hit-x: 1425px; hit-y: 274px; hit-w: 575px; hit-h: 222px;
+        glow-x: 1410px; glow-y: 265px; glow-w: 630px; glow-h: 560px;
+    }
+
+    // Layer 8: Right foreground glass pads (clipped at x >= 1260px — zero overlap with left cubes!)
+    SpatialLayerItem {
+        s: root.s;
+        layer-image: @image-url("../../assets/spatial-theme/scene-pads-right.png");
+        clip-left: 1260px;
+        hit-x: 1465px; hit-y: 710px; hit-w: 535px; hit-h: 280px;
+        glow-x: 1380px; glow-y: 690px; glow-w: 630px; glow-h: 310px;
+    }
+
+    // Layer 9: Ambient data fiber trails base (individual cables below light up one-by-one)
+    Image {
+        x: 0px;
+        y: 0px;
+        width: parent.width;
+        height: parent.height;
+        source: @image-url("../../assets/spatial-theme/scene-trails.png");
+        image-fit: fill;
+        opacity: 0.72;
+    }
+
+    // 8 Individual Center Optical Fiber Strands (one-by-one hover illumination)
+    FiberCableStrand {
+        s: root.s; x0: 610; y0: 636; cx1: 760; cy1: 696; cx2: 980; cy2: 692; x1: 1105; y1: 586;
+        spark-x: 890; spark-y: 676; glow-color: #38e8ff; core-color: #d8ffff;
+    }
+    FiberCableStrand {
+        s: root.s; x0: 745; y0: 608; cx1: 895; cy1: 656; cx2: 1068; cy2: 644; x1: 1152; y1: 586;
+        spark-x: 1020; spark-y: 636; glow-color: #38e8ff; core-color: #d8ffff;
+    }
+    FiberCableStrand {
+        s: root.s; x0: 1185; y0: 586; cx1: 1140; cy1: 668; cx2: 1045; cy2: 735; x1: 912; y1: 774;
+        spark-x: 1098; spark-y: 696; glow-color: #22d3ee; core-color: #e0ffff;
+    }
+    FiberCableStrand {
+        s: root.s; x0: 1226; y0: 586; cx1: 1208; cy1: 682; cx2: 1365; cy2: 778; x1: 1685; y1: 868;
+        spark-x: 1356; spark-y: 748; glow-color: #38e8ff; core-color: #e8ffff;
+    }
+    FiberCableStrand {
+        s: root.s; x0: 1272; y0: 586; cx1: 1265; cy1: 664; cx2: 1440; cy2: 752; x1: 1768; y1: 842;
+        spark-x: 1475; spark-y: 748; glow-color: #67e8f9; core-color: #f0ffff;
+    }
+    FiberCableStrand {
+        s: root.s; x0: 1322; y0: 586; cx1: 1368; cy1: 654; cx2: 1580; cy2: 738; x1: 1898; y1: 816;
+        spark-x: 1588; spark-y: 732; glow-color: #38bdf8; core-color: #e0f7ff;
+    }
+    FiberCableStrand {
+        s: root.s; x0: 1692; y0: 766; cx1: 1802; cy1: 800; cx2: 1922; cy2: 828; x1: 2048; y1: 852;
+        spark-x: 1764; spark-y: 788; glow-color: #f59e0b; core-color: #fef3c7;
+    }
+    FiberCableStrand {
+        s: root.s; x0: 1774; y0: 522; cx1: 1882; cy1: 484; cx2: 1982; cy2: 514; x1: 2064; y1: 576;
+        spark-x: 1916; spark-y: 500; glow-color: #fbbf24; core-color: #fef9c3;
+    }
+}

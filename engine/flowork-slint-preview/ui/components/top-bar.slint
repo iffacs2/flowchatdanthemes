@@ -1,0 +1,593 @@
+import { FloworkTheme } from "../theme.slint";
+import { RunningAppEntry } from "../top_panel.slint";
+import { ScrollView, Slider } from "std-widgets.slint";
+
+component RadialPowerNode inherits Rectangle {
+    in property <float> s: 1.0;
+    in property <bool> open: false;
+    in property <string> label;
+    in property <color> accent: #38e8ff;
+    in property <length> cx;
+    in property <length> cy;
+    in property <length> btn-w: 132px;
+
+    callback triggered();
+    out property <bool> hovered: root.open && ta.has-hover;
+
+    // Radiates smoothly outward from Start F hub center (68px, 56px) and retracts back smoothly
+    x: ((root.open ? root.cx : 68px) - root.btn-w / 2) * root.s;
+    y: ((root.open ? root.cy : 56px) - 20px) * root.s;
+    width: root.btn-w * root.s;
+    height: 40px * root.s;
+    border-radius: 20px * root.s;
+    background: ta.has-hover ? #122436f0 : #0b1624eb;
+    border-width: (ta.has-hover ? 1.8px : 1.2px) * root.s;
+    border-color: ta.has-hover ? root.accent : #7dd3fc55;
+    drop-shadow-blur: (ta.has-hover ? 20px : 10px) * root.s;
+    drop-shadow-color: ta.has-hover ? root.accent : #02060cbb;
+    opacity: root.open ? 1.0 : 0.0;
+
+    animate x { duration: 320ms; easing: cubic-bezier(0.22, 1.0, 0.36, 1.0); }
+    animate y { duration: 320ms; easing: cubic-bezier(0.22, 1.0, 0.36, 1.0); }
+    animate opacity { duration: 240ms; easing: cubic-bezier(0.22, 1.0, 0.36, 1.0); }
+    animate border-color { duration: 150ms; easing: ease-out; }
+
+    HorizontalLayout {
+        padding-left: 14px * root.s;
+        padding-right: 14px * root.s;
+        spacing: 8px * root.s;
+        alignment: center;
+
+        Rectangle {
+            width: 10px * root.s;
+            height: 10px * root.s;
+            border-radius: 5px * root.s;
+            background: root.accent;
+            y: (parent.height - self.height) / 2;
+        }
+
+        Text {
+            text: root.label;
+            color: ta.has-hover ? #ffffff : #e2f1fb;
+            font-family: FloworkTheme.font-ui;
+            font-size: 16px * root.s;
+            font-weight: 600;
+            vertical-alignment: center;
+        }
+    }
+
+    ta := TouchArea {
+        enabled: root.open;
+        mouse-cursor: pointer;
+        clicked => { root.triggered(); }
+    }
+}
+
+export component TopBar inherits Rectangle {
+    in property <float> s: 1.0;
+    in property <bool> wifi-enabled: true;
+    in property <string> wifi-label: "Network status unavailable";
+    in property <bool> wifi-is-placeholder: true;
+    in property <bool> audio-muted: false;
+    in property <int> volume-percent: 0;
+    in property <string> volume-label: "Volume unavailable";
+    in property <bool> volume-is-placeholder: true;
+    in property <string> volume-control-error: "";
+    in-out property <bool> power-menu-open: false;
+    in-out property <bool> connection-menu-open: false;
+    in-out property <bool> volume-menu-open: false;
+    in property <[RunningAppEntry]> running-apps: [];
+
+    callback open-network-settings();
+    callback set-volume(float);
+    callback toggle-mute();
+    callback take-screenshot();
+    callback power-action(string);
+    callback focus-app(string);
+    callback close-app(string);
+
+    height: root.power-menu-open ? (232px * root.s)
+        : (root.connection-menu-open || root.volume-menu-open) ? (244px * root.s)
+        : (112px * root.s);
+    background: transparent;
+
+    animate height { duration: 320ms; easing: cubic-bezier(0.22, 1.0, 0.36, 1.0); }
+
+    // Top bar translucent strip + chamfered left notch matching LENGKAP.jpeg
+    Path {
+        x: 0px;
+        y: 0px;
+        width: root.width;
+        height: 112px * root.s;
+        viewbox-x: 0;
+        viewbox-y: 0;
+        viewbox-width: 2560;
+        viewbox-height: 112;
+        fill: @linear-gradient(180deg, #0b1420ee 0%, #09111bcc 100%);
+        stroke: #6eb8dc55;
+        stroke-width: 1.4px * root.s;
+
+        MoveTo { x: -16; y: 0; }
+        LineTo { x: 2576; y: 0; }
+        LineTo { x: 2576; y: 58; }
+        LineTo { x: 154; y: 58; }
+        LineTo { x: 58; y: 110; }
+        LineTo { x: -16; y: 74; }
+        Close {}
+    }
+
+    ScrollView {
+        x: 128px * root.s;
+        y: 12px * root.s;
+        width: max(0px, root.width - 330px * root.s);
+        height: 38px * root.s;
+        horizontal-scrollbar-policy: ScrollBarPolicy.as-needed;
+        vertical-scrollbar-policy: ScrollBarPolicy.always-off;
+        mouse-drag-pan-enabled: true;
+        content-width: running-apps-row.preferred-width;
+        content-height: 38px * root.s;
+
+        HorizontalLayout {
+            running-apps-row := HorizontalLayout {
+                y: (parent.height - 30px * root.s) / 2;
+                height: 30px * root.s;
+                spacing: 6px * root.s;
+
+                for app in root.running-apps : Rectangle {
+                    width: 144px * root.s;
+                    height: 28px * root.s;
+                    border-radius: FloworkTheme.radius-control;
+                    background: app.focused ? FloworkTheme.glass-surface-selected
+                        : app-ta.has-hover ? FloworkTheme.glass-surface-hover
+                        : FloworkTheme.glass-surface;
+                    border-width: app.focused ? 1px : 0px;
+                    border-color: app.focused ? FloworkTheme.accent-primary : #ffffff18;
+                    clip: true;
+
+                    HorizontalLayout {
+                        padding-left: 5px * root.s;
+                        padding-right: 4px * root.s;
+                        spacing: 2px * root.s;
+
+                        Rectangle {
+                            width: 106px * root.s;
+                            height: parent.height;
+                            background: transparent;
+
+                            Text {
+                                x: 3px * root.s;
+                                width: parent.width - 6px * root.s;
+                                height: parent.height;
+                                text: app.title;
+                                color: app.focused ? FloworkTheme.text-primary : FloworkTheme.text-secondary;
+                                font-size: 11.5px * root.s;
+                                font-weight: app.focused ? 600 : 500;
+                                vertical-alignment: center;
+                                overflow: elide;
+                            }
+
+                            app-ta := TouchArea {
+                                mouse-cursor: pointer;
+                                clicked => { root.focus-app(app.window-id); }
+                            }
+                        }
+
+                        Rectangle {
+                            width: 22px * root.s;
+                            height: parent.height;
+                            border-radius: FloworkTheme.radius-xs;
+                            background: close-ta.has-hover ? #e05a6480 : transparent;
+
+                            Text {
+                                text: "×";
+                                color: close-ta.has-hover ? #ffffff : FloworkTheme.text-secondary;
+                                font-size: 14px * root.s;
+                                font-weight: 600;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                            }
+
+                            close-ta := TouchArea {
+                                mouse-cursor: pointer;
+                                clicked => { root.close-app(app.window-id); }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // Smoothly expanding radial orbital menu (Restart, Logout, Shutdown) surrounding the Start F button
+    Rectangle {
+        x: 0px;
+        y: 0px;
+        width: 340px * root.s;
+        height: 232px * root.s;
+        background: transparent;
+
+        Path {
+            width: 100%;
+            height: 100%;
+            viewbox-x: 0;
+            viewbox-y: 0;
+            viewbox-width: 340;
+            viewbox-height: 232;
+            fill: transparent;
+            stroke: #67e8f966;
+            stroke-width: 1.8px * root.s;
+            opacity: root.power-menu-open ? 1.0 : 0.0;
+
+            animate opacity { duration: 260ms; easing: cubic-bezier(0.22, 1.0, 0.36, 1.0); }
+
+            MoveTo { x: 68; y: 56; }
+            LineTo { x: 220; y: 72; }
+            MoveTo { x: 68; y: 56; }
+            LineTo { x: 202; y: 134; }
+            MoveTo { x: 68; y: 56; }
+            LineTo { x: 94; y: 192; }
+            MoveTo { x: 220; y: 72; }
+            ArcTo { x: 94; y: 192; radius-x: 152; radius-y: 152; sweep: true; }
+        }
+
+        RadialPowerNode {
+            s: root.s;
+            open: root.power-menu-open;
+            label: "Restart";
+            accent: #38e8ff;
+            cx: 220px;
+            cy: 72px;
+            btn-w: 132px;
+            triggered => {
+                root.power-menu-open = false;
+                root.power-action("restart");
+            }
+        }
+
+        RadialPowerNode {
+            s: root.s;
+            open: root.power-menu-open;
+            label: "Logout";
+            accent: #fbbf24;
+            cx: 202px;
+            cy: 134px;
+            btn-w: 128px;
+            triggered => {
+                root.power-menu-open = false;
+                root.power-action("logout");
+            }
+        }
+
+        RadialPowerNode {
+            s: root.s;
+            open: root.power-menu-open;
+            label: "Shutdown";
+            accent: #fb7185;
+            cx: 94px;
+            cy: 192px;
+            btn-w: 144px;
+            triggered => {
+                root.power-menu-open = false;
+                root.power-action("shutdown");
+            }
+        }
+    }
+
+    // Left hexagonal "F" Start button
+    Rectangle {
+        x: 24px * root.s;
+        y: 12px * root.s;
+        width: 88px * root.s;
+        height: 88px * root.s;
+        background: transparent;
+
+        Path {
+            width: 100%;
+            height: 100%;
+            viewbox-x: 0;
+            viewbox-y: 0;
+            viewbox-width: 88;
+            viewbox-height: 88;
+            fill: @linear-gradient(145deg, #1a2d40e8 0%, #0b1622f0 100%);
+            stroke: (logo-touch.has-hover || root.power-menu-open) ? #7eeeff : #7ac8e8aa;
+            stroke-width: (root.power-menu-open ? 2.8px : 2.2px) * root.s;
+
+            animate stroke { duration: 180ms; easing: ease-out; }
+
+            MoveTo { x: 44; y: 4; }
+            LineTo { x: 80; y: 24; }
+            LineTo { x: 80; y: 64; }
+            LineTo { x: 44; y: 84; }
+            LineTo { x: 8; y: 64; }
+            LineTo { x: 8; y: 24; }
+            Close {}
+        }
+
+        Path {
+            x: 24px * root.s;
+            y: 22px * root.s;
+            width: 40px * root.s;
+            height: 44px * root.s;
+            viewbox-x: 0;
+            viewbox-y: 0;
+            viewbox-width: 40;
+            viewbox-height: 44;
+            fill: #c8f3ff;
+
+            MoveTo { x: 6; y: 4; }
+            LineTo { x: 36; y: 4; }
+            LineTo { x: 32; y: 12; }
+            LineTo { x: 15; y: 12; }
+            LineTo { x: 15; y: 19; }
+            LineTo { x: 30; y: 19; }
+            LineTo { x: 26; y: 26; }
+            LineTo { x: 15; y: 26; }
+            LineTo { x: 15; y: 40; }
+            LineTo { x: 6; y: 40; }
+            Close {}
+        }
+
+        logo-touch := TouchArea {
+            mouse-cursor: pointer;
+            clicked => { root.power-menu-open = !root.power-menu-open; }
+        }
+    }
+
+    if root.connection-menu-open : Rectangle {
+        x: root.width - 326px * root.s;
+        y: 62px * root.s;
+        width: 304px * root.s;
+        height: 164px * root.s;
+        border-radius: 12px * root.s;
+        background: #0b1724f5;
+        border-width: 1px;
+        border-color: #7ac8e866;
+        drop-shadow-blur: 18px * root.s;
+        drop-shadow-color: #000000aa;
+
+        VerticalLayout {
+            padding: 14px * root.s;
+            spacing: 9px * root.s;
+
+            Text {
+                text: "Connections";
+                color: #e8f6ff;
+                font-size: 13px * root.s;
+                font-weight: 600;
+            }
+
+            Text {
+                text: root.wifi-label;
+                color: root.wifi-is-placeholder ? #fbbf24 : #c8d8e6;
+                font-size: 11.5px * root.s;
+                overflow: elide;
+            }
+
+            Rectangle {
+                width: parent.width;
+                height: 34px * root.s;
+                border-radius: 6px * root.s;
+                background: network-settings-touch.has-hover ? #67e8f944 : #193246;
+
+                Text {
+                    text: "Manage connections";
+                    color: #d7ecfa;
+                    font-size: 11.5px * root.s;
+                    font-weight: 600;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+
+                network-settings-touch := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => {
+                        root.connection-menu-open = false;
+                        root.open-network-settings();
+                    }
+                }
+            }
+        }
+    }
+
+    if root.volume-menu-open : Rectangle {
+        x: root.width - 326px * root.s;
+        y: 62px * root.s;
+        width: 304px * root.s;
+        height: 170px * root.s;
+        border-radius: 12px * root.s;
+        background: #0b1724f5;
+        border-width: 1px;
+        border-color: #7ac8e866;
+        drop-shadow-blur: 18px * root.s;
+        drop-shadow-color: #000000aa;
+
+        VerticalLayout {
+            padding: 14px * root.s;
+            spacing: 8px * root.s;
+
+            HorizontalLayout {
+                Text {
+                    text: "Volume";
+                    color: #e8f6ff;
+                    font-size: 13px * root.s;
+                    font-weight: 600;
+                }
+
+                Text {
+                    text: root.volume-label;
+                    color: root.volume-is-placeholder ? #fbbf24 : #c8d8e6;
+                    font-size: 11px * root.s;
+                    horizontal-alignment: right;
+                    vertical-alignment: center;
+                }
+            }
+
+            Slider {
+                minimum: 0;
+                maximum: 100;
+                step: 1;
+                value: root.volume-percent;
+                enabled: !root.volume-is-placeholder;
+                released(value) => { root.set-volume(value); }
+            }
+
+            Rectangle {
+                width: parent.width;
+                height: 32px * root.s;
+                border-radius: 6px * root.s;
+                background: mute-touch.has-hover ? #67e8f944 : #193246;
+
+                Text {
+                    text: root.audio-muted ? "Unmute" : "Mute";
+                    color: #d7ecfa;
+                    font-size: 11.5px * root.s;
+                    font-weight: 600;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+
+                mute-touch := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { root.toggle-mute(); }
+                }
+            }
+
+            if root.volume-control-error != "" : Text {
+                text: root.volume-control-error;
+                color: #fbbf24;
+                font-size: 10px * root.s;
+                wrap: word-wrap;
+            }
+        }
+    }
+
+    // Right system controls (Connections, Volume, Screenshot)
+    HorizontalLayout {
+        x: root.width - 178px * root.s;
+        y: 10px * root.s;
+        width: 152px * root.s;
+        height: 40px * root.s;
+        spacing: 12px * root.s;
+        alignment: end;
+
+        Rectangle {
+            width: 38px * root.s;
+            height: 38px * root.s;
+            border-radius: 6px * root.s;
+            background: wifi-ta.has-hover ? #67e8f922 : transparent;
+
+            Path {
+                x: 7px * root.s;
+                y: 8px * root.s;
+                width: 24px * root.s;
+                height: 22px * root.s;
+                viewbox-x: 0;
+                viewbox-y: 0;
+                viewbox-width: 24;
+                viewbox-height: 24;
+                stroke: root.wifi-enabled ? #d7ecfa : #64748b;
+                stroke-width: 2px * root.s;
+                fill: transparent;
+
+                MoveTo { x: 2; y: 9; }
+                ArcTo { x: 22; y: 9; radius-x: 14; radius-y: 14; sweep: true; }
+                MoveTo { x: 6; y: 13; }
+                ArcTo { x: 18; y: 13; radius-x: 9; radius-y: 9; sweep: true; }
+                MoveTo { x: 10; y: 17; }
+                ArcTo { x: 14; y: 17; radius-x: 4; radius-y: 4; sweep: true; }
+            }
+
+            Rectangle {
+                x: 17px * root.s;
+                y: 25px * root.s;
+                width: 4px * root.s;
+                height: 4px * root.s;
+                border-radius: 2px * root.s;
+                background: root.wifi-enabled ? #d7ecfa : #64748b;
+            }
+
+            wifi-ta := TouchArea {
+                mouse-cursor: pointer;
+                clicked => {
+                    root.power-menu-open = false;
+                    root.volume-menu-open = false;
+                    root.connection-menu-open = !root.connection-menu-open;
+                }
+            }
+        }
+
+        Rectangle {
+            width: 38px * root.s;
+            height: 38px * root.s;
+            border-radius: 6px * root.s;
+            background: vol-ta.has-hover ? #67e8f922 : transparent;
+
+            Path {
+                x: 7px * root.s;
+                y: 7px * root.s;
+                width: 24px * root.s;
+                height: 24px * root.s;
+                viewbox-x: 0;
+                viewbox-y: 0;
+                viewbox-width: 24;
+                viewbox-height: 24;
+                fill: root.audio-muted ? #64748b : #d7ecfa;
+
+                MoveTo { x: 3; y: 9; }
+                LineTo { x: 8; y: 9; }
+                LineTo { x: 14; y: 4; }
+                LineTo { x: 14; y: 20; }
+                LineTo { x: 8; y: 15; }
+                LineTo { x: 3; y: 15; }
+                Close {}
+            }
+
+            if !root.audio-muted : Path {
+                x: 7px * root.s;
+                y: 7px * root.s;
+                width: 24px * root.s;
+                height: 24px * root.s;
+                viewbox-x: 0;
+                viewbox-y: 0;
+                viewbox-width: 24;
+                viewbox-height: 24;
+                stroke: #d7ecfa;
+                stroke-width: 2px * root.s;
+                fill: transparent;
+
+                MoveTo { x: 17; y: 8; }
+                ArcTo { x: 17; y: 16; radius-x: 5; radius-y: 5; sweep: true; }
+            }
+
+            vol-ta := TouchArea {
+                mouse-cursor: pointer;
+                clicked => {
+                    root.power-menu-open = false;
+                    root.connection-menu-open = false;
+                    root.volume-menu-open = !root.volume-menu-open;
+                }
+            }
+        }
+
+        Rectangle {
+            width: 38px * root.s;
+            height: 38px * root.s;
+            border-radius: 6px * root.s;
+            background: screenshot-touch.has-hover ? #67e8f922 : transparent;
+
+            Image {
+                x: (parent.width - 22px * root.s) / 2;
+                y: (parent.height - 22px * root.s) / 2;
+                width: 22px * root.s;
+                height: 22px * root.s;
+                source: @image-url("../../../../icons/screenshot-camera.png");
+                image-fit: contain;
+            }
+
+            screenshot-touch := TouchArea {
+                mouse-cursor: pointer;
+                clicked => { root.take-screenshot(); }
+            }
+        }
+    }
+}

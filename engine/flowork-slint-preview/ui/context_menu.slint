@@ -1,0 +1,288 @@
+import { FloworkTheme } from "theme.slint";
+
+export struct ContextMenuEntry {
+    id: string,
+    label: string,
+    shortcut: string,
+    enabled: bool,
+    danger: bool,
+    separator-after: bool,
+    checked: bool,
+    reason: string,
+    has-submenu: bool,
+}
+
+export component ContextMenuOverlay inherits Rectangle {
+    in property <bool> open: false;
+    in property <length> anchor-x: 120px;
+    in property <length> anchor-y: 120px;
+    in property <[ContextMenuEntry]> items: [];
+    in-out property <int> active-index: 0;
+
+    in property <bool> submenu-open: false;
+    in property <string> submenu-title: "";
+    in property <[ContextMenuEntry]> submenu-items: [];
+
+    callback trigger-action(string);
+    callback move-active(int);
+    callback close-menu();
+    callback close-submenu();
+
+    public function focus-menu() {
+        menu-keys.focus();
+    }
+
+    property <length> menu-width: 256px;
+    property <length> est-height: min(440px, root.items.length * 32px + 18px);
+    property <length> clamped-x: max(10px, min(root.width - root.menu-width - 10px, root.anchor-x));
+    property <length> clamped-y: max(10px, min(root.height - root.est-height - 10px, root.anchor-y));
+
+    property <length> submenu-width: 210px;
+    property <length> submenu-x: (root.clamped-x + root.menu-width + root.submenu-width + 14px < root.width)
+        ? (root.clamped-x + root.menu-width + 6px)
+        : max(10px, root.clamped-x - root.submenu-width - 6px);
+
+    visible: root.open;
+    background: transparent;
+
+    // Outside click dismisses context menu
+    TouchArea {
+        pointer-event(event) => {
+            if (event.kind == PointerEventKind.down) {
+                root.close-menu();
+            }
+        }
+    }
+
+    menu-keys := FocusScope {
+        x: root.clamped-x;
+        y: root.clamped-y;
+        width: root.menu-width;
+        height: root.est-height;
+
+        key-pressed(event) => {
+            if (event.text == Key.Escape) {
+                if (root.submenu-open) {
+                    root.close-submenu();
+                } else {
+                    root.close-menu();
+                }
+                return accept;
+            }
+            if (event.text == Key.DownArrow) {
+                root.move-active(1);
+                return accept;
+            }
+            if (event.text == Key.UpArrow) {
+                root.move-active(-1);
+                return accept;
+            }
+            if (event.text == Key.Return || event.text == " ") {
+                if (root.active-index >= 0 && root.active-index < root.items.length) {
+                    if (root.items[root.active-index].enabled) {
+                        root.trigger-action(root.items[root.active-index].id);
+                    }
+                }
+                return accept;
+            }
+            return reject;
+        }
+
+        Rectangle {
+            width: parent.width;
+            height: parent.height;
+            border-radius: FloworkTheme.radius-control;
+            background: @linear-gradient(180deg, FloworkTheme.glass-surface-deep 0%, FloworkTheme.desktop-bg 100%);
+            border-width: 1px;
+            border-color: @linear-gradient(135deg, FloworkTheme.accent-primary-alpha-47 0%, #ffffff1f 55%, FloworkTheme.accent-secondary-alpha-25 100%);
+            drop-shadow-blur: 24px;
+            drop-shadow-color: FloworkTheme.glass-shadow;
+            drop-shadow-offset-y: 10px;
+            clip: true;
+
+            Flickable {
+                x: 6px;
+                y: 6px;
+                width: parent.width - 12px;
+                height: parent.height - 12px;
+                content-height: root.items.length * 32px;
+
+                VerticalLayout {
+                    spacing: 2px;
+
+                    for item[idx] in root.items : VerticalLayout {
+                        spacing: 2px;
+
+                        Rectangle {
+                            height: 28px;
+                            border-radius: FloworkTheme.radius-sm;
+                            opacity: item.enabled ? 1.0 : 0.48;
+                            background: !item.enabled ? transparent
+                                : (idx == root.active-index || item-ta.has-hover)
+                                    ? (item.danger ? #5c1e2bd9 : FloworkTheme.glass-surface-selected)
+                                    : transparent;
+                            border-width: (idx == root.active-index && item.enabled) ? 1px : 0px;
+                            border-color: item.danger ? FloworkTheme.danger-border : FloworkTheme.accent-primary-alpha-40;
+
+                            HorizontalLayout {
+                                padding-left: 10px;
+                                padding-right: 10px;
+                                spacing: 8px;
+                                alignment: space-between;
+
+                                HorizontalLayout {
+                                    spacing: 6px;
+                                    horizontal-stretch: 1;
+
+                                    if item.checked : Text {
+                                        text: "✓";
+                                        color: FloworkTheme.accent-primary-bright;
+                                        font-size: 11.5px;
+                                        font-family: FloworkTheme.font-ui;
+                                        font-weight: 700;
+                                        vertical-alignment: center;
+                                    }
+
+                                    Text {
+                                        text: item.label;
+                                        color: item.danger ? FloworkTheme.text-danger
+                                            : item.enabled ? FloworkTheme.text-primary
+                                            : FloworkTheme.text-muted;
+                                        font-size: 12px;
+                                        font-family: FloworkTheme.font-ui;
+                                        font-weight: item.danger ? 600 : 400;
+                                        vertical-alignment: center;
+                                        overflow: elide;
+                                    }
+                                }
+
+                                if item.enabled && item.shortcut != "" : Text {
+                                    text: item.shortcut;
+                                    color: FloworkTheme.text-muted;
+                                    font-size: 10.5px;
+                                    font-family: FloworkTheme.font-ui;
+                                    vertical-alignment: center;
+                                }
+
+                                if !item.enabled && item.reason != "" : Text {
+                                    text: item.reason;
+                                    color: FloworkTheme.accent-amber;
+                                    font-size: 9.5px;
+                                    font-family: FloworkTheme.font-ui;
+                                    vertical-alignment: center;
+                                    overflow: elide;
+                                }
+                            }
+
+                            item-ta := TouchArea {
+                                mouse-cursor: item.enabled ? pointer : default;
+                                clicked => {
+                                    if (item.enabled) {
+                                        root.active-index = idx;
+                                        root.trigger-action(item.id);
+                                    }
+                                }
+                            }
+                        }
+
+                        if item.separator-after : Rectangle {
+                            height: 1px;
+                            background: #ffffff14;
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // Submenu panel (Open With / Tags)
+    if root.submenu-open : Rectangle {
+        x: root.submenu-x;
+        y: max(10px, min(root.height - (root.submenu-items.length * 30px + 38px) - 10px, root.clamped-y + 24px));
+        width: root.submenu-width;
+        height: min(260px, root.submenu-items.length * 30px + 38px);
+        border-radius: FloworkTheme.radius-control;
+        background: @linear-gradient(180deg, FloworkTheme.glass-surface 0%, FloworkTheme.desktop-bg 100%);
+        border-width: 1px;
+        border-color: FloworkTheme.accent-primary-alpha-40;
+        drop-shadow-blur: 20px;
+        drop-shadow-color: FloworkTheme.glass-shadow;
+        clip: true;
+
+        VerticalLayout {
+            padding: 8px;
+            spacing: 4px;
+
+            Text {
+                text: root.submenu-title;
+                color: FloworkTheme.accent-primary;
+                font-size: 11px;
+                font-family: FloworkTheme.font-ui;
+                font-weight: 600;
+            }
+
+            Rectangle {
+                height: 1px;
+                background: #ffffff14;
+            }
+
+            Flickable {
+                vertical-stretch: 1;
+                content-height: root.submenu-items.length * 30px;
+
+                VerticalLayout {
+                    spacing: 2px;
+
+                    for sub in root.submenu-items : Rectangle {
+                        height: 28px;
+                        border-radius: FloworkTheme.radius-sm;
+                        opacity: sub.enabled ? 1.0 : 0.45;
+                        background: (sub-ta.has-hover && sub.enabled) ? FloworkTheme.glass-surface-selected : transparent;
+
+                        HorizontalLayout {
+                            padding-left: 8px;
+                            padding-right: 8px;
+                            alignment: space-between;
+
+                            HorizontalLayout {
+                                spacing: 6px;
+                                if sub.checked : Text {
+                                    text: "✓";
+                                    color: FloworkTheme.accent-primary-bright;
+                                    font-size: 11px;
+                                    font-family: FloworkTheme.font-ui;
+                                    vertical-alignment: center;
+                                }
+                                Text {
+                                    text: sub.label;
+                                    color: FloworkTheme.text-primary;
+                                    font-size: 12px;
+                                    font-family: FloworkTheme.font-ui;
+                                    vertical-alignment: center;
+                                    overflow: elide;
+                                }
+                            }
+
+                            if sub.shortcut != "" : Text {
+                                text: sub.shortcut;
+                                color: FloworkTheme.text-muted;
+                                font-size: 10px;
+                                font-family: FloworkTheme.font-ui;
+                                vertical-alignment: center;
+                            }
+                        }
+
+                        sub-ta := TouchArea {
+                            mouse-cursor: sub.enabled ? pointer : default;
+                            clicked => {
+                                if (sub.enabled) {
+                                    root.trigger-action(sub.id);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

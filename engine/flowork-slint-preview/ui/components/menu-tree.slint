@@ -1,0 +1,361 @@
+component CableTrace inherits Rectangle {
+    in property <float> s: 1.0;
+    in property <float> elbow-x: 136;
+    in property <float> node-x: 185;
+    in property <float> node-y: 313;
+    in property <bool> lit: false;
+    in property <bool> selected: false;
+    in property <bool> visible-cable: false;
+
+    width: 2560px * root.s;
+    height: 1080px * root.s;
+    background: transparent;
+
+    // Soft outer cyan cable glow when hovered
+    Path {
+        width: 100%;
+        height: 100%;
+        viewbox-x: 0;
+        viewbox-y: 0;
+        viewbox-width: 2560;
+        viewbox-height: 1080;
+        fill: transparent;
+        stroke: #38e8ff;
+        stroke-width: (root.lit ? 9px : 5px) * root.s;
+        opacity: root.visible-cable ? (root.lit ? 0.42 : (root.selected ? 0.16 : 0.0)) : 0.0;
+
+        animate opacity { duration: 240ms; easing: cubic-bezier(0.22, 1.0, 0.36, 1.0); }
+
+        MoveTo { x: 71; y: 590; }
+        LineTo { x: root.elbow-x; y: root.node-y; }
+        LineTo { x: root.node-x; y: root.node-y; }
+        LineTo { x: 204; y: root.node-y; }
+    }
+
+    // Bright electric cyan core cable when hovered
+    Path {
+        width: 100%;
+        height: 100%;
+        viewbox-x: 0;
+        viewbox-y: 0;
+        viewbox-width: 2560;
+        viewbox-height: 1080;
+        fill: transparent;
+        stroke: #bdfcff;
+        stroke-width: (root.lit ? 3.2px : 2px) * root.s;
+        opacity: root.visible-cable ? (root.lit ? 1.0 : (root.selected ? 0.45 : 0.0)) : 0.0;
+
+        animate opacity { duration: 240ms; easing: cubic-bezier(0.22, 1.0, 0.36, 1.0); }
+
+        MoveTo { x: 71; y: 590; }
+        LineTo { x: root.elbow-x; y: root.node-y; }
+        LineTo { x: root.node-x; y: root.node-y; }
+        LineTo { x: 204; y: root.node-y; }
+    }
+
+    // Glowing node halo at circular circuit terminal
+    Rectangle {
+        x: (root.node-x - 14) * 1px * root.s;
+        y: (root.node-y - 14) * 1px * root.s;
+        width: 28px * root.s;
+        height: 28px * root.s;
+        border-radius: 14px * root.s;
+        background: @radial-gradient(circle, #e6ffffe8 0%, #67f3ff66 48%, #38bdf800 100%);
+        opacity: (root.visible-cable && root.lit) ? 1.0 : 0.0;
+
+        animate opacity { duration: 200ms; easing: cubic-bezier(0.22, 1.0, 0.36, 1.0); }
+    }
+}
+
+component MenuNodeLayer inherits Rectangle {
+    in property <float> s: 1.0;
+    in property <int> node-id;
+    in property <int> active-id;
+    in property <bool> menu-open: false;
+    in property <bool> hub-hovered: false;
+    in property <image> layer-image;
+    in property <length> hit-x;
+    in property <length> hit-y;
+    in property <length> hit-w;
+    in property <length> hit-h;
+    in property <float> node-x;
+    in property <float> node-y;
+    in property <length> y-offset: 0px;
+    in property <length> clip-top: 0px;
+
+    callback selected(int);
+    out property <bool> is-hovered: root.menu-open && (btn-ta.has-hover || cable-ta.has-hover);
+
+    property <bool> is-active: root.node-id == root.active-id;
+    property <bool> is-lit: root.hub-hovered || root.is-hovered;
+
+    width: 100%;
+    height: 100%;
+    background: transparent;
+
+    // Smoothly fading cable wire trace from root hub (71, 590) -> elbow -> node -> button
+    CableTrace {
+        s: root.s;
+        node-x: root.node-x;
+        node-y: root.node-y;
+        lit: root.is-lit;
+        selected: root.is-active;
+        visible-cable: root.menu-open;
+    }
+
+    // Hover hitbox directly over the horizontal cable & terminal node (only active when expanded)
+    cable-ta := TouchArea {
+        enabled: root.menu-open;
+        x: 92px * root.s;
+        y: (root.node-y - 26) * 1px * root.s;
+        width: root.menu-open ? (108px * root.s) : 0px;
+        height: root.menu-open ? (52px * root.s) : 0px;
+        mouse-cursor: pointer;
+        clicked => { root.selected(root.node-id); }
+    }
+
+    // Workflow button artwork is hidden when collapsed and fans out when open.
+    Rectangle {
+        x: 0px;
+        y: (root.menu-open ? 0px : ((590 - root.node-y) * 1px)) * root.s;
+        width: 2560px * root.s;
+        height: 1080px * root.s;
+        background: transparent;
+        opacity: root.menu-open
+            ? ((root.is-active || root.is-hovered) ? 1.0 : 0.88)
+            : 0.0;
+
+        animate y { duration: 360ms; easing: cubic-bezier(0.4, 0.0, 0.2, 1.0); }
+        animate opacity { duration: 300ms; easing: cubic-bezier(0.4, 0.0, 0.2, 1.0); }
+
+        Rectangle {
+            x: (root.menu-open ? 0px : 198px) * root.s;
+            y: root.clip-top * root.s;
+            width: (root.menu-open ? 2560px : (2560px - 198px)) * root.s;
+            height: (1080px - root.clip-top) * root.s;
+            clip: true;
+            background: transparent;
+
+            Image {
+                x: (root.menu-open ? 0px : -198px) * root.s;
+                y: (root.y-offset - root.clip-top) * root.s;
+                width: 2560px * root.s;
+                height: 1080px * root.s;
+                source: root.layer-image;
+                image-fit: fill;
+            }
+        }
+    }
+
+    // Chamfered hexagonal active / hover cyan highlight locked to the button hitbox
+    Rectangle {
+        x: root.hit-x * root.s;
+        y: root.hit-y * root.s;
+        width: root.menu-open ? (root.hit-w * root.s) : 0px;
+        height: root.menu-open ? (root.hit-h * root.s) : 0px;
+        background: transparent;
+
+        Path {
+            width: 100%;
+            height: 100%;
+            viewbox-x: 0;
+            viewbox-y: 0;
+            viewbox-width: 284;
+            viewbox-height: 60;
+            fill: root.is-active ? #67e8f922 : #67e8f914;
+            stroke: root.is-active ? #7eeeffdd : #7eeeff88;
+            stroke-width: root.is-active ? (2.2px * root.s) : (1.5px * root.s);
+            opacity: (root.menu-open && (root.is-active || root.is-hovered)) ? 1.0 : 0.0;
+
+            animate opacity { duration: 180ms; easing: cubic-bezier(0.22, 1.0, 0.36, 1.0); }
+
+            MoveTo { x: 17; y: 2; }
+            LineTo { x: 264; y: 2; }
+            LineTo { x: 282; y: 30; }
+            LineTo { x: 264; y: 58; }
+            LineTo { x: 17; y: 58; }
+            LineTo { x: 2; y: 30; }
+            Close {}
+        }
+
+        btn-ta := TouchArea {
+            x: root.hit-x * root.s;
+            y: (root.hit-y - root.clip-top) * root.s;
+            width: root.hit-w * root.s;
+            height: root.hit-h * root.s;
+            enabled: root.menu-open;
+            mouse-cursor: pointer;
+            clicked => { root.selected(root.node-id); }
+        }
+    }
+}
+
+export component MenuTree inherits Rectangle {
+    in property <float> s: 1.0;
+    in property <int> active-workflow-id: -1;
+    // Defaults to false; only the center hub remains visible until expanded.
+    in-out property <bool> menu-open: false;
+
+    callback select-workflow(int);
+
+    property <bool> any-hovered: hub-ta.has-hover
+        || n1.is-hovered || n2.is-hovered || n3.is-hovered || n4.is-hovered
+        || n5.is-hovered || n6.is-hovered || n7.is-hovered || n8.is-hovered;
+
+    width: 2560px * root.s;
+    height: 1080px * root.s;
+    background: transparent;
+
+    // Left circuit node-tree spine with MENU header (smoothly unfolds vertically from center y = 590)
+    Rectangle {
+        x: 0px;
+        y: (root.menu-open ? 0px : 540px) * root.s;
+        width: 2560px * root.s;
+        height: (root.menu-open ? 1080px : 100px) * root.s;
+        clip: true;
+        background: transparent;
+        opacity: root.menu-open ? 1.0 : 0.0;
+
+        animate y { duration: 380ms; easing: cubic-bezier(0.22, 1.0, 0.36, 1.0); }
+        animate height { duration: 380ms; easing: cubic-bezier(0.22, 1.0, 0.36, 1.0); }
+        animate opacity { duration: 320ms; easing: cubic-bezier(0.22, 1.0, 0.36, 1.0); }
+
+        Image {
+            x: 0px;
+            y: (root.menu-open ? 0px : -540px) * root.s;
+            width: 2560px * root.s;
+            height: 1080px * root.s;
+            source: @image-url("../../assets/spatial-theme/menu-tree.png");
+            image-fit: fill;
+
+            animate y { duration: 380ms; easing: cubic-bezier(0.22, 1.0, 0.36, 1.0); }
+        }
+    }
+
+    // 1. VOCAL
+    n1 := MenuNodeLayer {
+        s: root.s; node-id: 1; active-id: root.active-workflow-id; menu-open: root.menu-open; hub-hovered: hub-ta.has-hover;
+        layer-image: @image-url("../../assets/spatial-theme/btn-1-vocal.png");
+        hit-x: 196px; hit-y: 284px; hit-w: 284px; hit-h: 60px;
+        node-x: 185; node-y: 313;
+        clip-top: 282px;
+        selected(id) => { root.select-workflow(id); }
+    }
+
+    // 2. STEAM SPLIT
+    n2 := MenuNodeLayer {
+        s: root.s; node-id: 2; active-id: root.active-workflow-id; menu-open: root.menu-open; hub-hovered: hub-ta.has-hover;
+        layer-image: @image-url("../../assets/spatial-theme/btn-2-steam-split.png");
+        hit-x: 196px; hit-y: 364px; hit-w: 274px; hit-h: 60px;
+        node-x: 178; node-y: 392;
+        selected(id) => { root.select-workflow(id); }
+    }
+
+    // 3. SUNO5S
+    n3 := MenuNodeLayer {
+        s: root.s; node-id: 3; active-id: root.active-workflow-id; menu-open: root.menu-open; hub-hovered: hub-ta.has-hover;
+        layer-image: @image-url("../../assets/spatial-theme/btn-3-suno5s.png");
+        hit-x: 196px; hit-y: 444px; hit-w: 268px; hit-h: 60px;
+        node-x: 174; node-y: 472;
+        selected(id) => { root.select-workflow(id); }
+    }
+
+    // 4. TITLE GEN
+    n4 := MenuNodeLayer {
+        s: root.s; node-id: 4; active-id: root.active-workflow-id; menu-open: root.menu-open; hub-hovered: hub-ta.has-hover;
+        layer-image: @image-url("../../assets/spatial-theme/btn-4-title-gen.png");
+        hit-x: 196px; hit-y: 524px; hit-w: 268px; hit-h: 60px;
+        node-x: 172; node-y: 552;
+        selected(id) => { root.select-workflow(id); }
+    }
+
+    // 5. BG REMOVE
+    n5 := MenuNodeLayer {
+        s: root.s; node-id: 5; active-id: root.active-workflow-id; menu-open: root.menu-open; hub-hovered: hub-ta.has-hover;
+        layer-image: @image-url("../../assets/spatial-theme/btn-5-bg-remove.png");
+        hit-x: 196px; hit-y: 602px; hit-w: 266px; hit-h: 60px;
+        node-x: 172; node-y: 632;
+        selected(id) => { root.select-workflow(id); }
+    }
+
+    // 6. YT COVER (Calibrated +80px vertically because source PNG sits on slot 5)
+    n6 := MenuNodeLayer {
+        s: root.s; node-id: 6; active-id: root.active-workflow-id; menu-open: root.menu-open; hub-hovered: hub-ta.has-hover;
+        layer-image: @image-url("../../assets/spatial-theme/btn-6-yt-cover.png");
+        hit-x: 196px; hit-y: 682px; hit-w: 270px; hit-h: 60px;
+        node-x: 175; node-y: 711;
+        y-offset: 80px;
+        selected(id) => { root.select-workflow(id); }
+    }
+
+    // 7. 4K RENDER
+    n7 := MenuNodeLayer {
+        s: root.s; node-id: 7; active-id: root.active-workflow-id; menu-open: root.menu-open; hub-hovered: hub-ta.has-hover;
+        layer-image: @image-url("../../assets/spatial-theme/btn-7-4k-render.png");
+        hit-x: 196px; hit-y: 762px; hit-w: 270px; hit-h: 60px;
+        node-x: 179; node-y: 790;
+        selected(id) => { root.select-workflow(id); }
+    }
+
+    // 8. TRACK SPLIT
+    n8 := MenuNodeLayer {
+        s: root.s; node-id: 8; active-id: root.active-workflow-id; menu-open: root.menu-open; hub-hovered: hub-ta.has-hover;
+        layer-image: @image-url("../../assets/spatial-theme/btn-8-track-split.png");
+        hit-x: 196px; hit-y: 840px; hit-w: 270px; hit-h: 60px;
+        node-x: 184; node-y: 870;
+        selected(id) => { root.select-workflow(id); }
+    }
+
+    // Always-visible Center Hexagon Hub (titik center at 71, 590) — click to toggle menu open/closed
+    Rectangle {
+        x: 39px * root.s;
+        y: 558px * root.s;
+        width: 64px * root.s;
+        height: 64px * root.s;
+        border-radius: 32px * root.s;
+        background: @radial-gradient(circle, #ecffffe0 0%, #5ef2ff66 48%, #38bdf800 100%);
+        opacity: root.any-hovered ? 1.0 : (root.menu-open ? 0.35 : 0.72);
+
+        animate opacity { duration: 220ms; easing: cubic-bezier(0.22, 1.0, 0.36, 1.0); }
+    }
+
+    Path {
+        x: 49px * root.s;
+        y: 566px * root.s;
+        width: 44px * root.s;
+        height: 48px * root.s;
+        viewbox-x: 0;
+        viewbox-y: 0;
+        viewbox-width: 44;
+        viewbox-height: 48;
+        fill: #0c1f30dd;
+        stroke: (hub-ta.has-hover || !root.menu-open) ? #7eeeff : #67e8f999;
+        stroke-width: (hub-ta.has-hover ? 2.6px : 1.8px) * root.s;
+
+        MoveTo { x: 22; y: 2; }
+        LineTo { x: 41; y: 13; }
+        LineTo { x: 41; y: 35; }
+        LineTo { x: 22; y: 46; }
+        LineTo { x: 3; y: 35; }
+        LineTo { x: 3; y: 13; }
+        Close {}
+    }
+
+    Rectangle {
+        x: 64px * root.s;
+        y: 583px * root.s;
+        width: 14px * root.s;
+        height: 14px * root.s;
+        border-radius: 7px * root.s;
+        background: hub-ta.has-hover ? #ffffff : #9ff6ff;
+    }
+
+    hub-ta := TouchArea {
+        x: 36px * root.s;
+        y: 554px * root.s;
+        width: 70px * root.s;
+        height: 72px * root.s;
+        mouse-cursor: pointer;
+        clicked => { root.menu-open = !root.menu-open; }
+    }
+}

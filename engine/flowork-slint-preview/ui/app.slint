@@ -1,0 +1,966 @@
+import { FloworkTheme } from "theme.slint";
+import { Slider } from "std-widgets.slint";
+import { TopPanel, SystemStatusData, RunningAppEntry } from "top_panel.slint";
+import { DesktopLauncher, AppEntry } from "launcher.slint";
+import {
+    FloworkFileBrowser, FileEntry, PlaceItem, StorageItem,
+    FavoriteItem, TagItem, BreadcrumbItem, PreviewData
+} from "file_browser.slint";
+import { ContextMenuEntry } from "context_menu.slint";
+import { AgentPromptDock } from "agent_dock.slint";
+import { MenuTree } from "components/menu-tree.slint";
+import { SpatialScene } from "components/spatial-scene.slint";
+import { SpatialSearchBar } from "components/spatial-search-bar.slint";
+import { TopBar } from "components/top-bar.slint";
+import { AgentPanel } from "components/agent-panel.slint";
+import { PresentationPopup } from "components/presentation-popup.slint";
+import {
+    DesktopAgentChatPanel, AgentSessionItem, AgentMessageItem,
+    AgentFlowEntry, AgentProfileEntry, AgentToolEntry
+} from "agent_chat.slint";
+
+export {
+    AppEntry, FileEntry, SystemStatusData, RunningAppEntry,
+    PlaceItem, StorageItem, FavoriteItem, TagItem,
+    BreadcrumbItem, PreviewData, ContextMenuEntry,
+    AgentSessionItem, AgentMessageItem,
+    AgentFlowEntry, AgentProfileEntry, AgentToolEntry
+}
+
+export component HeaderWindow inherits Window {
+    title: "Flowork Spatial Header";
+    no-frame: true;
+    preferred-width: 1920px;
+    preferred-height: 112px;
+    min-width: 1280px;
+    min-height: 112px;
+    background: transparent;
+
+    in-out property <bool> power-menu-open: false;
+    in-out property <bool> connection-menu-open: false;
+    in-out property <bool> volume-menu-open: false;
+    in property <[RunningAppEntry]> running-apps: [];
+    in property <bool> wifi-enabled: true;
+    in property <string> wifi-label: "Network status unavailable";
+    in property <bool> wifi-is-placeholder: true;
+    in property <bool> audio-muted: false;
+    in property <int> volume-percent: 0;
+    in property <string> volume-label: "Volume unavailable";
+    in property <bool> volume-is-placeholder: true;
+    in property <string> volume-control-error: "";
+
+    callback open-network-settings();
+    callback set-volume(float);
+    callback toggle-mute();
+    callback power-action(string);
+    callback take-screenshot();
+    callback focus-app(string);
+    callback close-app(string);
+    callback overlay-state-changed();
+
+    changed power-menu-open => { root.overlay-state-changed(); }
+    changed connection-menu-open => { root.overlay-state-changed(); }
+    changed volume-menu-open => { root.overlay-state-changed(); }
+
+    TopBar {
+        x: 0px;
+        y: 0px;
+        width: parent.width;
+        height: root.power-menu-open ? 232px
+            : (root.connection-menu-open || root.volume-menu-open) ? 244px
+            : 112px;
+        s: 1.0;
+        wifi-enabled: root.wifi-enabled;
+        wifi-label: root.wifi-label;
+        wifi-is-placeholder: root.wifi-is-placeholder;
+        audio-muted: root.audio-muted;
+        volume-percent: root.volume-percent;
+        volume-label: root.volume-label;
+        volume-is-placeholder: root.volume-is-placeholder;
+        volume-control-error: root.volume-control-error;
+        power-menu-open <=> root.power-menu-open;
+        connection-menu-open <=> root.connection-menu-open;
+        volume-menu-open <=> root.volume-menu-open;
+        running-apps: root.running-apps;
+
+        open-network-settings => { root.open-network-settings(); }
+        set-volume(percent) => { root.set-volume(percent); }
+        toggle-mute => { root.toggle-mute(); }
+        power-action(action) => { root.power-action(action); }
+        take-screenshot => { root.take-screenshot(); }
+        focus-app(window-id) => { root.focus-app(window-id); }
+        close-app(window-id) => { root.close-app(window-id); }
+    }
+}
+
+export component MainWindow inherits Window {
+    title: "Flowork";
+    no-frame: true;
+    preferred-width: 1920px;
+    preferred-height: 810px;
+    min-width: 1280px;
+    min-height: 560px;
+    background: FloworkTheme.desktop-bg;
+
+    property <length> top-bar-height: max(42px, min(50px, root.height * 0.052));
+    property <float> spatial-scale: min(1.0, max(root.width / 2560px, root.height / 1080px));
+    property <length> spatial-stage-x: (root.width - 2560px * root.spatial-scale) / 2;
+    property <length> spatial-stage-y: (root.height - 1080px * root.spatial-scale) / 2;
+    property <length> launcher-width: 1044px * root.spatial-scale;
+
+    // Desktop shell state (wallpaper, top panel, launcher, file manager, desktop agent)
+    in-out property <bool> launcher-open: true;
+    in-out property <bool> file-browser-open: false;
+    in-out property <bool> agent-chat-open: false;
+    in-out property <bool> status-popover-open: false;
+    in-out property <bool> power-menu-open: false;
+    in-out property <bool> power-confirm-open: false;
+    in-out property <bool> presentation-open: false;
+    in-out property <string> presentation-title: "Mr. Flow Presentation";
+    in-out property <string> presentation-content: "";
+    in-out property <string> pending-power-action: "";
+    in-out property <string> power-error-message: "";
+
+    // Launcher state
+    in-out property <string> search-query: "";
+    in-out property <string> active-category: "All Apps";
+    in-out property <int> selected-app-index: 0;
+    in-out property <bool> results-expanded: false;
+    in-out property <bool> spatial-menu-open: false;
+    in-out property <int> active-spatial-workflow-id: -1;
+    in property <[AppEntry]> filtered-apps: [];
+    in property <string> launcher-status-message: "";
+    in property <bool> launcher-status-is-error: false;
+    in property <[RunningAppEntry]> running-apps: [];
+
+    // Top-panel system status
+    in property <SystemStatusData> system-status: {
+        clock-text: "--:--",
+        wifi-label: "Wi-Fi (placeholder)",
+        wifi-connected: true,
+        wifi-is-placeholder: true,
+        volume-percent: 68,
+        volume-label: "Volume 68% (placeholder)",
+        volume-muted: false,
+        volume-is-placeholder: true,
+        volume-control-error: "",
+        battery-percent: 82,
+        battery-label: "Battery 82% (placeholder)",
+        battery-is-placeholder: true,
+    };
+
+    // Flowork File Manager state
+    in property <string> current-dir: "";
+    in property <string> current-folder-name: "";
+    in property <[BreadcrumbItem]> breadcrumbs: [];
+    in-out property <string> folder-search-query: "";
+    in property <string> view-mode: "grid";
+    in property <string> active-tag-filter: "";
+    in property <bool> show-hidden: false;
+    in property <bool> fm-loading: false;
+    in property <int> selected-file-count: 0;
+
+    in property <[PlaceItem]> places: [];
+    in property <[StorageItem]> storage-volumes: [];
+    in property <[FavoriteItem]> favorites: [];
+    in property <[TagItem]> tags: [];
+
+    in property <[FileEntry]> all-file-entries: [];
+    in property <[FileEntry]> dir-file-entries: [];
+    in property <[FileEntry]> regular-file-entries: [];
+    in property <PreviewData> file-preview;
+
+    in property <string> clipboard-status: "";
+    in property <bool> has-clipboard: false;
+    in property <string> file-error-message: "";
+    in property <string> file-info-message: "";
+    in property <bool> terminal-available: false;
+
+    // Context menu state
+    in property <bool> context-menu-open: false;
+    in property <length> context-menu-x: 120px;
+    in property <length> context-menu-y: 120px;
+    in property <[ContextMenuEntry]> context-menu-items: [];
+    in-out property <int> context-menu-active-index: 0;
+    in property <bool> context-submenu-open: false;
+    in property <string> context-submenu-title: "";
+    in property <[ContextMenuEntry]> context-submenu-items: [];
+
+    // File Manager modal states
+    in-out property <bool> delete-confirm-open: false;
+    in property <string> delete-target-name: "";
+    in-out property <bool> new-folder-dialog-open: false;
+    in-out property <string> new-folder-name-input: "";
+    in-out property <bool> rename-dialog-open: false;
+    in-out property <string> rename-name-input: "";
+    in-out property <bool> conflict-dialog-open: false;
+    in property <string> conflict-summary: "";
+    in-out property <bool> properties-dialog-open: false;
+
+    // Desktop Agent state (collapsed dock + expanded chat panel)
+    in-out property <string> agent-prompt-text: "";
+    in property <string> agent-active-session-title: "New workspace session";
+    in property <string> agent-workspace-label: "";
+    in property <string> agent-router-tab: "chats";
+    in-out property <string> agent-history-query: "";
+    in property <string> agent-attached-label: "";
+    in property <bool> agent-has-attachment: false;
+    in property <bool> agent-voice-enabled: false;
+    in property <string> agent-notice-message: "";
+    in property <[AgentSessionItem]> agent-sessions: [];
+    in property <[AgentMessageItem]> agent-messages: [];
+    in property <[AgentFlowEntry]> agent-flows: [];
+    in property <[AgentProfileEntry]> agent-profiles: [];
+    in property <[AgentToolEntry]> agent-tool-statuses: [];
+
+    // Launcher callbacks
+    callback search-changed(string);
+    callback category-selected(string);
+    callback launch-app(int);
+    callback power-action-requested(string);
+    callback power-action-confirmed(string);
+    callback focus-running-app(string);
+    callback close-running-app(string);
+    callback set-system-volume(float);
+    callback toggle-system-mute();
+    callback run-spatial-workflow(int);
+
+    // File Manager callbacks
+    callback file-navigate-path(string);
+    callback file-navigate-up();
+    callback file-refresh();
+    callback file-search-changed(string);
+    callback file-set-view-mode(string);
+    callback file-toggle-tag-filter(string);
+    callback file-clear-filters();
+
+    callback file-item-clicked(int, bool, bool);
+    callback file-item-activated(int);
+    callback file-item-right-clicked(int, length, length);
+    callback file-empty-right-clicked(length, length);
+    callback file-open-context-menu-keyboard();
+    callback file-context-menu-action(string);
+    callback file-context-menu-move(int);
+    callback file-close-context-menu();
+    callback file-close-context-submenu();
+
+    callback file-open-new-folder-dialog();
+    callback file-submit-new-folder(string);
+    callback file-cancel-new-folder();
+    callback file-open-rename-dialog();
+    callback file-submit-rename(string);
+    callback file-cancel-rename();
+    callback file-confirm-delete();
+    callback file-cancel-delete();
+    callback file-request-trash();
+    callback file-request-delete-permanent();
+    callback file-resolve-paste-conflict(string);
+    callback file-open-properties();
+    callback file-close-properties();
+    callback file-open-terminal();
+    callback file-open-in-editor();
+    callback file-run-preview();
+
+    callback file-copy-selected();
+    callback file-cut-selected();
+    callback file-paste();
+    callback file-select-all();
+    callback file-toggle-hidden();
+    callback file-clear-error();
+
+    // Desktop Agent callbacks
+    callback agent-toggle-chat();
+    callback agent-submit-prompt(string);
+    callback agent-run-quick-prompt(string);
+    callback agent-select-router-tab(string);
+    callback agent-new-chat();
+    callback agent-select-session(string);
+    callback agent-delete-session(string);
+    callback agent-history-search-changed(string);
+    callback agent-choose-attachment();
+    callback agent-capture-screenshot();
+    callback agent-clear-attachment();
+    callback agent-copy-code(string);
+    callback presentation-close();
+    callback agent-launch-connector();
+    callback agent-toggle-voice();
+    callback agent-close-chat();
+
+    forward-focus: global-keys;
+
+    global-keys := FocusScope {
+        width: 100%;
+        height: 100%;
+
+        capture-key-pressed(event) => {
+            if (root.presentation-open && event.text == Key.Escape) {
+                root.presentation-close();
+                return accept;
+            }
+
+            if (root.power-confirm-open && event.text == Key.Escape) {
+                root.power-confirm-open = false;
+                root.pending-power-action = "";
+                root.power-error-message = "";
+                return accept;
+            }
+
+            if (root.power-menu-open && event.text == Key.Escape) {
+                root.power-menu-open = false;
+                return accept;
+            }
+
+            if (root.power-confirm-open
+                && (event.modifiers.control || event.modifiers.meta)
+                && (event.text == "k" || event.text == "K" || event.text == "j" || event.text == "J")) {
+                return accept;
+            }
+
+            if ((event.modifiers.control || event.modifiers.meta) && (event.text == "k" || event.text == "K")) {
+                if (root.file-browser-open) {
+                    file-browser-overlay.focus-folder-search();
+                } else {
+                    root.power-menu-open = false;
+                    root.power-confirm-open = false;
+                    root.status-popover-open = false;
+                    root.agent-close-chat();
+                    root.launcher-open = true;
+                    launcher-panel.focus-search();
+                }
+                return accept;
+            }
+
+            if ((event.modifiers.control || event.modifiers.meta) && (event.text == "j" || event.text == "J")) {
+                root.power-menu-open = false;
+                root.status-popover-open = false;
+                agent-dock.focus-prompt();
+                return accept;
+            }
+
+            if (event.text == Key.Escape) {
+                if (root.context-submenu-open) {
+                    root.file-close-context-submenu();
+                    return accept;
+                }
+                if (root.context-menu-open) {
+                    root.file-close-context-menu();
+                    return accept;
+                }
+                if (root.delete-confirm-open) {
+                    root.file-cancel-delete();
+                    return accept;
+                }
+                if (root.new-folder-dialog-open) {
+                    root.file-cancel-new-folder();
+                    return accept;
+                }
+                if (root.rename-dialog-open) {
+                    root.file-cancel-rename();
+                    return accept;
+                }
+                if (root.conflict-dialog-open) {
+                    root.file-resolve-paste-conflict("cancel");
+                    return accept;
+                }
+                if (root.properties-dialog-open) {
+                    root.file-close-properties();
+                    return accept;
+                }
+                if (root.status-popover-open) {
+                    root.status-popover-open = false;
+                    return accept;
+                }
+                if (root.agent-chat-open) {
+                    root.agent-close-chat();
+                    return accept;
+                }
+                if (root.file-browser-open) {
+                    root.file-browser-open = false;
+                    return accept;
+                }
+                root.search-query = "";
+                root.search-changed("");
+                root.selected-app-index = 0;
+                root.results-expanded = false;
+                root.launcher-open = true;
+                return accept;
+            }
+
+            if (root.launcher-open && !root.file-browser-open && !root.agent-chat-open) {
+                if (event.text == Key.DownArrow) {
+                    root.results-expanded = true;
+                    if (root.filtered-apps.length > 0) {
+                        root.selected-app-index = root.selected-app-index + 1 >= root.filtered-apps.length
+                            ? 0
+                            : root.selected-app-index + 1;
+                    }
+                    return accept;
+                }
+                if (event.text == Key.UpArrow) {
+                    root.results-expanded = true;
+                    if (root.filtered-apps.length > 0) {
+                        root.selected-app-index = root.selected-app-index <= 0
+                            ? root.filtered-apps.length - 1
+                            : root.selected-app-index - 1;
+                    }
+                    return accept;
+                }
+            }
+
+            return reject;
+        }
+
+        Rectangle {
+            x: 0px;
+            y: 0px;
+            width: parent.width;
+            height: parent.height;
+            background: transparent;
+
+            TouchArea {
+                clicked => {
+                    root.status-popover-open = false;
+                    root.power-menu-open = false;
+                }
+            }
+        }
+
+        SpatialScene {
+            x: root.spatial-stage-x;
+            y: root.spatial-stage-y;
+            s: root.spatial-scale;
+        }
+
+        MenuTree {
+            x: root.spatial-stage-x;
+            y: root.spatial-stage-y;
+            s: root.spatial-scale;
+            menu-open <=> root.spatial-menu-open;
+            active-workflow-id: root.active-spatial-workflow-id;
+
+            select-workflow(id) => {
+                root.active-spatial-workflow-id = id;
+                root.spatial-menu-open = false;
+                root.run-spatial-workflow(id);
+            }
+        }
+
+        SpatialSearchBar {
+            x: root.spatial-stage-x;
+            y: root.spatial-stage-y;
+            s: root.spatial-scale;
+            query <=> root.search-query;
+            results-open <=> root.results-expanded;
+            selected-index: root.selected-app-index;
+            results: root.filtered-apps;
+
+            query-changed(q) => { root.search-changed(q); }
+            query-submitted(_) => {
+                if (root.filtered-apps.length > 0) {
+                    root.launch-app(root.selected-app-index);
+                }
+            }
+            result-selected(idx) => { root.launch-app(idx); }
+        }
+
+        AgentPanel {
+            x: root.spatial-stage-x;
+            y: root.spatial-stage-y;
+            s: root.spatial-scale;
+            chat-history-open <=> root.agent-chat-open;
+            workspace-label: root.agent-workspace-label;
+            active-session-title: root.agent-active-session-title;
+            chat-sessions: root.agent-sessions;
+            chat-history: root.agent-messages;
+            history-query <=> root.agent-history-query;
+            command-text <=> root.agent-prompt-text;
+            attachment-label: root.agent-attached-label;
+            has-attachment: root.agent-has-attachment;
+            voice-enabled: root.agent-voice-enabled;
+            notice-message: root.agent-notice-message;
+
+            command-submitted(prompt) => { root.agent-submit-prompt(prompt); }
+            launch-connector => { root.agent-launch-connector(); }
+            toggle-voice => { root.agent-toggle-voice(); }
+            toggle-chat => { root.agent-toggle-chat(); }
+            close-chat => { root.agent-close-chat(); }
+            new-chat => { root.agent-new-chat(); }
+            select-session(id) => { root.agent-select-session(id); }
+            delete-session(id) => { root.agent-delete-session(id); }
+            history-search-changed(query) => { root.agent-history-search-changed(query); }
+            choose-attachment => { root.agent-choose-attachment(); }
+            capture-screenshot => { root.agent-capture-screenshot(); }
+            copy-code(code) => { root.agent-copy-code(code); }
+        }
+
+        TopBar {
+            visible: false;
+            x: 0px;
+            y: 0px;
+            width: parent.width;
+            height: root.power-menu-open
+                ? (232px * root.spatial-scale)
+                : (112px * root.spatial-scale);
+            s: root.spatial-scale;
+            wifi-enabled: root.system-status.wifi-connected;
+            audio-muted: root.system-status.volume-muted;
+            power-menu-open <=> root.power-menu-open;
+            running-apps: root.running-apps;
+
+            toggle-mute => { root.toggle-system-mute(); }
+            power-action(action) => { root.power-action-requested(action); }
+            focus-app(window-id) => { root.focus-running-app(window-id); }
+            close-app(window-id) => { root.close-running-app(window-id); }
+        }
+
+        TopPanel {
+            visible: false;
+            x: 0px;
+            y: 0px;
+            width: parent.width;
+            panel-height: root.top-bar-height;
+            power-menu-open: root.power-menu-open;
+            file-browser-open: root.file-browser-open;
+            status-popover-open: root.status-popover-open;
+            status: root.system-status;
+            running-apps: root.running-apps;
+
+            focus-app(window-id) => { root.focus-running-app(window-id); }
+            close-app(window-id) => { root.close-running-app(window-id); }
+            set-volume(percent) => { root.set-system-volume(percent); }
+            toggle-mute => { root.toggle-system-mute(); }
+
+            toggle-power-menu => {
+                root.status-popover-open = false;
+                root.power-menu-open = !root.power-menu-open;
+                if (root.power-menu-open) {
+                    root.file-browser-open = false;
+                    root.agent-close-chat();
+                    root.power-confirm-open = false;
+                    root.power-error-message = "";
+                }
+            }
+
+            toggle-file-browser => {
+                root.power-menu-open = false;
+                root.status-popover-open = false;
+                root.file-browser-open = !root.file-browser-open;
+                if (root.file-browser-open) {
+                    root.agent-close-chat();
+                    root.file-refresh();
+                    file-browser-overlay.focus-browser();
+                }
+            }
+
+            toggle-status-popover => {
+                root.power-menu-open = false;
+                root.status-popover-open = !root.status-popover-open;
+            }
+        }
+
+        // Keep the search artwork visible without enabling launcher actions.
+        launcher-panel := DesktopLauncher {
+            visible: false;
+            spatial-mode: true;
+            x: root.spatial-stage-x + 758px * root.spatial-scale;
+            y: root.spatial-stage-y + 500px * root.spatial-scale
+                + (108px * root.spatial-scale - 62px) / 2;
+            width: root.launcher-width;
+            search-query <=> root.search-query;
+            active-category <=> root.active-category;
+            selected-index <=> root.selected-app-index;
+            results-expanded <=> root.results-expanded;
+            filtered-apps: root.filtered-apps;
+            status-message: root.launcher-status-message;
+            status-is-error: root.launcher-status-is-error;
+
+            query-changed(q) => { root.search-changed(q); }
+            category-selected(cat) => { root.category-selected(cat); }
+            launch-index(idx) => { root.launch-app(idx); }
+        }
+
+        // Flowork File Manager Overlay (kept cleanly above the bottom dock when open)
+        file-browser-overlay := FloworkFileBrowser {
+            visible: root.file-browser-open && !root.agent-chat-open;
+            width: min(1240px, parent.width - 48px);
+            height: min(640px, parent.height - root.top-bar-height - 134px);
+            x: (parent.width - self.width) / 2;
+            y: root.top-bar-height + 16px;
+
+            current-dir: root.current-dir;
+            current-folder-name: root.current-folder-name;
+            breadcrumbs: root.breadcrumbs;
+            folder-search-query <=> root.folder-search-query;
+            view-mode: root.view-mode;
+            active-tag-filter: root.active-tag-filter;
+            show-hidden: root.show-hidden;
+            is-loading: root.fm-loading;
+            selected-count: root.selected-file-count;
+
+            places: root.places;
+            storage-volumes: root.storage-volumes;
+            favorites: root.favorites;
+            tags: root.tags;
+
+            all-entries: root.all-file-entries;
+            dir-entries: root.dir-file-entries;
+            file-entries: root.regular-file-entries;
+            preview: root.file-preview;
+
+            clipboard-status: root.clipboard-status;
+            has-clipboard: root.has-clipboard;
+            error-message: root.file-error-message;
+            info-message: root.file-info-message;
+            terminal-available: root.terminal-available;
+
+            context-menu-open: root.context-menu-open;
+            context-menu-x: root.context-menu-x;
+            context-menu-y: root.context-menu-y;
+            context-menu-items: root.context-menu-items;
+            context-menu-active-index <=> root.context-menu-active-index;
+            context-submenu-open: root.context-submenu-open;
+            context-submenu-title: root.context-submenu-title;
+            context-submenu-items: root.context-submenu-items;
+
+            delete-confirm-open: root.delete-confirm-open;
+            delete-target-name: root.delete-target-name;
+            new-folder-dialog-open: root.new-folder-dialog-open;
+            new-folder-name-input <=> root.new-folder-name-input;
+            rename-dialog-open: root.rename-dialog-open;
+            rename-name-input <=> root.rename-name-input;
+            conflict-dialog-open: root.conflict-dialog-open;
+            conflict-summary: root.conflict-summary;
+            properties-dialog-open: root.properties-dialog-open;
+
+            navigate-to-path(p) => { root.file-navigate-path(p); }
+            navigate-up => { root.file-navigate-up(); }
+            refresh-dir => { root.file-refresh(); }
+            folder-search-changed(q) => { root.file-search-changed(q); }
+            set-view-mode(m) => { root.file-set-view-mode(m); }
+            toggle-tag-filter(t) => { root.file-toggle-tag-filter(t); }
+            clear-filters => { root.file-clear-filters(); }
+
+            item-clicked(idx, ctrl, shift) => { root.file-item-clicked(idx, ctrl, shift); }
+            item-activated(idx) => { root.file-item-activated(idx); }
+            item-right-clicked(idx, mx, my) => {
+                root.file-item-right-clicked(idx, mx, my);
+                file-browser-overlay.focus-context-menu();
+            }
+            empty-area-right-clicked(mx, my) => {
+                root.file-empty-right-clicked(mx, my);
+                file-browser-overlay.focus-context-menu();
+            }
+            open-context-menu-keyboard => { root.file-open-context-menu-keyboard(); }
+            context-menu-action(id) => { root.file-context-menu-action(id); }
+            context-menu-move(delta) => { root.file-context-menu-move(delta); }
+            close-context-menu => { root.file-close-context-menu(); }
+            close-context-submenu => { root.file-close-context-submenu(); }
+
+            open-new-folder-dialog => { root.file-open-new-folder-dialog(); }
+            submit-new-folder(name) => { root.file-submit-new-folder(name); }
+            cancel-new-folder => { root.file-cancel-new-folder(); }
+            open-rename-dialog => { root.file-open-rename-dialog(); }
+            submit-rename(name) => { root.file-submit-rename(name); }
+            cancel-rename => { root.file-cancel-rename(); }
+            confirm-delete => { root.file-confirm-delete(); }
+            cancel-delete => { root.file-cancel-delete(); }
+            request-move-to-trash => { root.file-request-trash(); }
+            request-delete-permanent => { root.file-request-delete-permanent(); }
+            resolve-paste-conflict(choice) => { root.file-resolve-paste-conflict(choice); }
+            open-properties => { root.file-open-properties(); }
+            close-properties => { root.file-close-properties(); }
+            open-terminal => { root.file-open-terminal(); }
+            open-in-editor => { root.file-open-in-editor(); }
+            run-preview => { root.file-run-preview(); }
+
+            copy-selected => { root.file-copy-selected(); }
+            cut-selected => { root.file-cut-selected(); }
+            paste-clipboard => { root.file-paste(); }
+            select-all => { root.file-select-all(); }
+            toggle-hidden => { root.file-toggle-hidden(); }
+            clear-error => { root.file-clear-error(); }
+            close-browser => { root.file-browser-open = false; }
+        }
+
+        agent-chat-panel := DesktopAgentChatPanel {
+            visible: false;
+            width: min(1040px, parent.width - 48px);
+            height: max(320px, parent.height - root.top-bar-height - 114px);
+            x: (parent.width - self.width) / 2;
+            y: root.top-bar-height + 22px;
+
+            active-session-title: root.agent-active-session-title;
+            workspace-label: root.agent-workspace-label;
+            router-tab: root.agent-router-tab;
+            history-query <=> root.agent-history-query;
+            notice-message: root.agent-notice-message;
+            sessions: root.agent-sessions;
+            messages: root.agent-messages;
+            flows: root.agent-flows;
+            agent-profiles: root.agent-profiles;
+            tool-statuses: root.agent-tool-statuses;
+
+            select-router-tab(tab) => { root.agent-select-router-tab(tab); }
+            new-chat => {
+                root.agent-new-chat();
+                agent-dock.focus-prompt();
+            }
+            select-session(id) => { root.agent-select-session(id); }
+            delete-session(id) => { root.agent-delete-session(id); }
+            history-search-changed(q) => { root.agent-history-search-changed(q); }
+            run-flow-prompt(p) => { root.agent-run-quick-prompt(p); }
+            copy-code-snippet(code) => { root.agent-copy-code(code); }
+            close-chat => { root.agent-close-chat(); }
+        }
+
+        agent-dock := AgentPromptDock {
+            visible: false;
+            width: min(500px, parent.width * 0.35);
+            x: parent.width - self.width;
+            y: parent.height - self.height + 8px;
+
+            chat-open: root.agent-chat-open;
+            prompt-text <=> root.agent-prompt-text;
+            attached-label: root.agent-attached-label;
+            has-attachment: root.agent-has-attachment;
+
+            toggle-chat => {
+                root.agent-toggle-chat();
+                agent-dock.focus-prompt();
+            }
+            submit-prompt(p) => {
+                root.agent-submit-prompt(p);
+                agent-dock.focus-prompt();
+            }
+            run-quick-prompt(p) => {
+                root.agent-run-quick-prompt(p);
+                agent-dock.focus-prompt();
+            }
+            toggle-attach-context => { root.agent-choose-attachment(); }
+            clear-attachment => { root.agent-clear-attachment(); }
+            mic-clicked => { root.agent-toggle-voice(); }
+        }
+
+        // Preserved Top-Right System Status Popover
+        if root.status-popover-open : Rectangle {
+            width: 310px;
+            height: 212px;
+            x: parent.width - self.width - 14px;
+            y: root.top-bar-height + 8px;
+            border-radius: FloworkTheme.radius-control;
+            background: FloworkTheme.glass-surface;
+            border-width: 1px;
+            border-color: #ffffff22;
+            drop-shadow-blur: 20px;
+            drop-shadow-color: FloworkTheme.glass-shadow-soft;
+
+            VerticalLayout {
+                padding: 14px;
+                spacing: 8px;
+
+                Text {
+                    text: "System Status";
+                    color: FloworkTheme.text-primary;
+                    font-size: 12.5px;
+                    font-family: FloworkTheme.font-ui;
+                    font-weight: 600;
+                }
+
+                Text {
+                    text: "Internet: " + root.system-status.wifi-label;
+                    color: root.system-status.wifi-is-placeholder ? FloworkTheme.accent-amber : FloworkTheme.text-secondary;
+                    font-size: 12px;
+                    font-family: FloworkTheme.font-body;
+                    overflow: elide;
+                }
+
+                HorizontalLayout {
+                    spacing: 8px;
+
+                    Text {
+                        text: "Audio: " + root.system-status.volume-label;
+                        color: root.system-status.volume-is-placeholder ? FloworkTheme.accent-amber : FloworkTheme.text-secondary;
+                        font-size: 12px;
+                        font-family: FloworkTheme.font-body;
+                        overflow: elide;
+                    }
+
+                    TouchArea {
+                        width: 44px;
+                        height: 18px;
+                        mouse-cursor: pointer;
+                        clicked => { root.toggle-system-mute(); }
+
+                        Text {
+                            text: root.system-status.volume-muted ? "Unmute" : "Mute";
+                            color: FloworkTheme.accent-primary;
+                            font-size: 11px;
+                            font-family: FloworkTheme.font-ui;
+                            horizontal-alignment: right;
+                        }
+                    }
+                }
+
+                Slider {
+                    minimum: 0;
+                    maximum: 100;
+                    step: 1;
+                    value: root.system-status.volume-percent;
+                    enabled: !root.system-status.volume-is-placeholder;
+                    released(value) => { root.set-system-volume(value); }
+                }
+
+                Text {
+                    text: "Battery: " + root.system-status.battery-label;
+                    color: root.system-status.battery-is-placeholder ? FloworkTheme.accent-amber : FloworkTheme.text-secondary;
+                    font-size: 12px;
+                    font-family: FloworkTheme.font-body;
+                    overflow: elide;
+                }
+
+                if root.system-status.volume-control-error != "" : Text {
+                    text: "Audio control failed: " + root.system-status.volume-control-error;
+                    color: FloworkTheme.accent-amber;
+                    font-size: 10.5px;
+                    font-family: FloworkTheme.font-body;
+                    wrap: word-wrap;
+                }
+
+                Text {
+                    text: "NetworkManager status · PulseAudio-compatible volume control";
+                    color: FloworkTheme.text-muted;
+                    font-size: 10.5px;
+                    font-family: FloworkTheme.font-body;
+                }
+            }
+        }
+
+        if root.power-confirm-open : Rectangle {
+            x: 0px;
+            y: 0px;
+            width: parent.width;
+            height: parent.height;
+            background: #000000bb;
+
+            Rectangle {
+                x: (parent.width - self.width) / 2;
+                y: (parent.height - self.height) / 2;
+                width: min(440px, parent.width - 32px);
+                height: root.power-error-message == "" ? 184px : 218px;
+                border-radius: FloworkTheme.radius-md;
+                background: FloworkTheme.glass-surface;
+                border-width: 1px;
+                border-color: #ffffff2d;
+                drop-shadow-blur: 24px;
+                drop-shadow-color: FloworkTheme.glass-shadow;
+
+                VerticalLayout {
+                    padding: 20px;
+                    spacing: 12px;
+
+                    Text {
+                        text: root.pending-power-action == "restart"
+                            ? "Restart this computer?"
+                            : "Shut down this computer?";
+                        color: FloworkTheme.text-primary;
+                        font-size: 17px;
+                        font-family: FloworkTheme.font-ui;
+                        font-weight: 600;
+                    }
+
+                    Text {
+                        text: root.pending-power-action == "restart"
+                            ? "Your open applications will be closed."
+                            : "The computer will turn off.";
+                        color: FloworkTheme.text-secondary;
+                        font-size: 12.5px;
+                        font-family: FloworkTheme.font-body;
+                    }
+
+                    if root.power-error-message != "" : Text {
+                        text: root.power-error-message;
+                        color: FloworkTheme.text-danger;
+                        font-size: 11.5px;
+                        font-family: FloworkTheme.font-body;
+                        wrap: word-wrap;
+                    }
+
+                    HorizontalLayout {
+                        alignment: end;
+                        spacing: 8px;
+
+                        Rectangle {
+                            width: 84px;
+                            height: 32px;
+                            border-radius: FloworkTheme.radius-sm;
+                            background: cancel-power-ta.has-hover ? FloworkTheme.glass-surface-hover : FloworkTheme.glass-surface-deep;
+                            border-width: 1px;
+                            border-color: #ffffff22;
+
+                            Text {
+                                width: parent.width;
+                                height: parent.height;
+                                text: "Cancel";
+                                color: FloworkTheme.text-primary;
+                                font-size: 12px;
+                                font-family: FloworkTheme.font-ui;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                            }
+
+                            cancel-power-ta := TouchArea {
+                                mouse-cursor: pointer;
+                                clicked => {
+                                    root.power-confirm-open = false;
+                                    root.pending-power-action = "";
+                                    root.power-error-message = "";
+                                }
+                            }
+                        }
+
+                        Rectangle {
+                            width: 116px;
+                            height: 32px;
+                            border-radius: FloworkTheme.radius-sm;
+                            background: confirm-power-ta.has-hover ? #9b283a : #7a1f30;
+                            border-width: 1px;
+                            border-color: #ee718066;
+
+                            Text {
+                                width: parent.width;
+                                height: parent.height;
+                                text: root.pending-power-action == "restart" ? "Restart" : "Shut Down";
+                                color: #fff3f4;
+                                font-size: 12px;
+                                font-family: FloworkTheme.font-ui;
+                                font-weight: 600;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                            }
+
+                            confirm-power-ta := TouchArea {
+                                mouse-cursor: pointer;
+                                clicked => { root.power-action-confirmed(root.pending-power-action); }
+                            }
+                        }
+
+                    }
+                }
+
+            }
+        }
+
+        if root.presentation-open : PresentationPopup {
+            x: 0px;
+            y: 0px;
+            width: parent.width;
+            height: parent.height;
+            s: root.spatial-scale;
+            title: root.presentation-title;
+            content: root.presentation-content;
+
+            close => { root.presentation-close(); }
+            copy-content(content) => { root.agent-copy-code(content); }
+        }
+    }
+}

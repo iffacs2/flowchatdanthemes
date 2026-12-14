@@ -1,0 +1,224 @@
+import { FloworkTheme } from "../theme.slint";
+
+export component PresentationPopup inherits Rectangle {
+    in property <float> s: 1.0;
+    in property <string> title: "Mr. Flow Presentation";
+    in property <string> content: "";
+    in-out property <float> font-scale: 1.0;
+
+    callback close();
+    callback copy-content(string);
+
+    background: transparent;
+
+    Rectangle {
+        width: parent.width;
+        height: parent.height;
+        background: #030812d9;
+
+        TouchArea {
+            mouse-cursor: default;
+        }
+    }
+
+    Rectangle {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        width: min(920px * root.s, parent.width - 40px);
+        height: min(600px * root.s, parent.height - 40px);
+        border-radius: 18px * root.s;
+        background: FloworkTheme.glass-surface-deep;
+        border-width: 1px * root.s;
+        border-color: #67e8f977;
+        drop-shadow-blur: 28px * root.s;
+        drop-shadow-color: #000000cc;
+
+        VerticalLayout {
+            padding: 8px * root.s;
+            spacing: 6px * root.s;
+
+            Rectangle {
+                height: 48px * root.s;
+                border-radius: 12px * root.s;
+                background: #0e1b2bed;
+                border-width: 1px * root.s;
+                border-color: #67e8f944;
+
+                HorizontalLayout {
+                    padding-left: 10px * root.s;
+                    padding-right: 8px * root.s;
+                    spacing: 8px * root.s;
+
+                    Rectangle {
+                        width: 116px * root.s;
+                        height: 24px * root.s;
+                        border-radius: 6px * root.s;
+                        background: #67e8f921;
+                        border-width: 1px * root.s;
+                        border-color: #67e8f966;
+
+                        Text {
+                            width: parent.width;
+                            height: parent.height;
+                            text: "FLOWORK STAGE";
+                            color: FloworkTheme.accent-primary;
+                            font-family: FloworkTheme.font-ui;
+                            font-size: 10px * root.s;
+                            font-weight: 700;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                        }
+                    }
+
+                    Text {
+                        horizontal-stretch: 1;
+                        text: root.title;
+                        color: FloworkTheme.text-primary;
+                        font-family: FloworkTheme.font-ui;
+                        font-size: 14px * root.s;
+                        font-weight: 600;
+                        overflow: elide;
+                        vertical-alignment: center;
+                    }
+
+                    Rectangle {
+                        width: 36px * root.s;
+                        height: 30px * root.s;
+                        border-radius: 6px * root.s;
+                        background: zoom-out-ta.has-hover
+                            ? FloworkTheme.glass-surface-hover
+                            : FloworkTheme.glass-surface-deep;
+                        border-width: 1px * root.s;
+                        border-color: #ffffff2b;
+
+                        Text {
+                            width: parent.width;
+                            height: parent.height;
+                            text: "A-";
+                            color: FloworkTheme.text-secondary;
+                            font-family: FloworkTheme.font-ui;
+                            font-size: 11px * root.s;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                        }
+
+                        zoom-out-ta := TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => {
+                                root.font-scale = max(0.7, root.font-scale - 0.1);
+                            }
+                        }
+                    }
+
+                    Rectangle {
+                        width: 36px * root.s;
+                        height: 30px * root.s;
+                        border-radius: 6px * root.s;
+                        background: zoom-in-ta.has-hover
+                            ? FloworkTheme.glass-surface-hover
+                            : FloworkTheme.glass-surface-deep;
+                        border-width: 1px * root.s;
+                        border-color: #ffffff2b;
+
+                        Text {
+                            width: parent.width;
+                            height: parent.height;
+                            text: "A+";
+                            color: FloworkTheme.text-secondary;
+                            font-family: FloworkTheme.font-ui;
+                            font-size: 11px * root.s;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                        }
+
+                        zoom-in-ta := TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => {
+                                root.font-scale = min(1.8, root.font-scale + 0.1);
+                            }
+                        }
+                    }
+
+                    Rectangle {
+                        width: 56px * root.s;
+                        height: 30px * root.s;
+                        border-radius: 6px * root.s;
+                        background: copy-ta.has-hover
+                            ? FloworkTheme.glass-surface-hover
+                            : FloworkTheme.glass-surface-deep;
+                        border-width: 1px * root.s;
+                        border-color: #ffffff2b;
+
+                        Text {
+                            width: parent.width;
+                            height: parent.height;
+                            text: "Copy";
+                            color: FloworkTheme.text-secondary;
+                            font-family: FloworkTheme.font-ui;
+                            font-size: 11px * root.s;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                        }
+
+                        copy-ta := TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => { root.copy-content(root.content); }
+                        }
+                    }
+
+                    Rectangle {
+                        width: 58px * root.s;
+                        height: 30px * root.s;
+                        border-radius: 6px * root.s;
+                        background: close-ta.has-hover ? #f8717133 : #ef44441c;
+                        border-width: 1px * root.s;
+                        border-color: #fb71855c;
+
+                        Text {
+                            width: parent.width;
+                            height: parent.height;
+                            text: "Close";
+                            color: #fda4af;
+                            font-family: FloworkTheme.font-ui;
+                            font-size: 11px * root.s;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                        }
+
+                        close-ta := TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => { root.close(); }
+                        }
+                    }
+                }
+            }
+
+            Rectangle {
+                vertical-stretch: 1;
+                border-radius: 10px * root.s;
+                background: #080f1bf5;
+                border-width: 1px * root.s;
+                border-color: #8bc9e822;
+
+                Flickable {
+                    x: 1px * root.s;
+                    y: 1px * root.s;
+                    width: parent.width - 2px * root.s;
+                    height: parent.height - 2px * root.s;
+                    content-height: max(self.height, presentation-body.height + 32px * root.s);
+
+                    presentation-body := Text {
+                        x: 16px * root.s;
+                        y: 16px * root.s;
+                        width: parent.width - 32px * root.s;
+                        text: root.content;
+                        color: #e2e8f0;
+                        font-family: FloworkTheme.font-body;
+                        font-size: 14px * root.s * root.font-scale;
+                        wrap: word-wrap;
+                    }
+                }
+            }
+        }
+    }
+}

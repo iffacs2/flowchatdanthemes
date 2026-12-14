@@ -1,0 +1,2101 @@
+import { FloworkTheme } from "theme.slint";
+import {
+    FolderIcon, FileDocIcon, ImageFileIcon, GearIcon, ArchiveIcon,
+    GridIcon, ListIcon, SpatialIcon, NewFolderIcon, TerminalIcon,
+    HomeIcon, StartStarIcon, DownloadIcon, DriveIcon, StarFilledIcon, SearchIcon
+} from "icons.slint";
+import { ContextMenuOverlay, ContextMenuEntry } from "context_menu.slint";
+import { ScrollView } from "std-widgets.slint";
+
+export struct FileEntry {
+    index: int,
+    name: string,
+    full-path: string,
+    is-dir: bool,
+    is-symlink: bool,
+    size-display: string,
+    type-label: string,
+    icon-kind: string,
+    spatial-group: string,
+    modified-display: string,
+    selected: bool,
+}
+
+export struct PlaceItem {
+    id: string,
+    label: string,
+    path: string,
+    exists: bool,
+    icon-kind: string,
+}
+
+export struct StorageItem {
+    name: string,
+    mount-point: string,
+    usage-display: string,
+    used-ratio: float,
+}
+
+export struct FavoriteItem {
+    label: string,
+    path: string,
+    exists: bool,
+}
+
+export struct TagItem {
+    name: string,
+    dot-color: color,
+    count: int,
+    active: bool,
+}
+
+export struct BreadcrumbItem {
+    label: string,
+    path: string,
+}
+
+export struct PreviewData {
+    title: string,
+    type-label: string,
+    size-display: string,
+    modified-display: string,
+    path-display: string,
+    symlink-display: string,
+    tags-display: string,
+    preview-kind: string,
+    text-snippet: string,
+    has-image: bool,
+    preview-image: image,
+    can-open-in-editor: bool,
+    editor-reason: string,
+    can-run-preview: bool,
+    preview-reason: string,
+    share-reason: string,
+}
+
+component EntryIcon inherits Rectangle {
+    in property <string> kind: "doc";
+    width: 22px;
+    height: 22px;
+    background: transparent;
+
+    if root.kind == "folder" || root.kind == "folder-link" : FolderIcon {
+        x: 2px;
+        y: 2px;
+        icon-color: root.kind == "folder-link" ? FloworkTheme.accent-violet : FloworkTheme.accent-primary;
+    }
+    if root.kind == "slint" : FileDocIcon {
+        x: 2px;
+        y: 2px;
+        icon-color: FloworkTheme.text-secondary;
+    }
+    if root.kind == "rust" : GearIcon {
+        x: 3px;
+        y: 3px;
+        icon-color: #d98245;
+    }
+    if root.kind == "config" : GearIcon {
+        x: 3px;
+        y: 3px;
+        icon-color: FloworkTheme.text-muted;
+    }
+    if root.kind == "image" : ImageFileIcon {
+        x: 2px;
+        y: 2px;
+        icon-color: #eab852;
+    }
+    if root.kind == "archive" : ArchiveIcon {
+        x: 2px;
+        y: 2px;
+        icon-color: #8c7dff;
+    }
+    if root.kind != "folder" && root.kind != "folder-link" && root.kind != "slint"
+        && root.kind != "rust" && root.kind != "config" && root.kind != "image" && root.kind != "archive" : FileDocIcon {
+        x: 2px;
+        y: 2px;
+        icon-color: FloworkTheme.text-muted;
+    }
+}
+
+component ToolbarChip inherits FocusScope {
+    in property <string> label;
+    in property <bool> active: false;
+    in property <bool> is-enabled: true;
+    in property <bool> danger: false;
+    in property <string> icon: "";
+    callback triggered();
+
+    height: 28px;
+    width: content.preferred-width + 18px;
+
+    key-pressed(event) => {
+        if (root.is-enabled && (event.text == Key.Return || event.text == " ")) {
+            root.triggered();
+            return accept;
+        }
+        return reject;
+    }
+
+    Rectangle {
+        width: parent.width;
+        height: parent.height;
+        border-radius: FloworkTheme.radius-sm;
+        opacity: root.is-enabled ? 1.0 : 0.42;
+        background: root.danger
+            ? (ta.has-hover && root.is-enabled ? #591f2be6 : #3d1822cc)
+            : root.active ? FloworkTheme.glass-surface-selected
+            : (ta.has-hover && root.is-enabled ? FloworkTheme.glass-surface-hover : transparent);
+        border-width: (parent.has-focus || root.active || root.danger) ? 1px : 0px;
+        border-color: parent.has-focus ? FloworkTheme.accent-primary
+            : root.danger ? FloworkTheme.danger-border
+            : FloworkTheme.accent-primary-alpha-40;
+        animate background { duration: 110ms; easing: ease-out; }
+
+        content := HorizontalLayout {
+            x: 9px;
+            spacing: 6px;
+            alignment: center;
+
+            if root.icon == "grid" : Rectangle {
+                width: 14px;
+                height: 28px;
+                background: transparent;
+                GridIcon {
+                    y: (parent.height - self.height) / 2;
+                    icon-color: root.active ? FloworkTheme.accent-primary-bright : FloworkTheme.text-secondary;
+                }
+            }
+            if root.icon == "list" : Rectangle {
+                width: 14px;
+                height: 28px;
+                background: transparent;
+                ListIcon {
+                    y: (parent.height - self.height) / 2;
+                    icon-color: root.active ? FloworkTheme.accent-primary-bright : FloworkTheme.text-secondary;
+                }
+            }
+            if root.icon == "spatial" : Rectangle {
+                width: 14px;
+                height: 28px;
+                background: transparent;
+                SpatialIcon {
+                    y: (parent.height - self.height) / 2;
+                    icon-color: root.active ? FloworkTheme.accent-primary-bright : FloworkTheme.text-secondary;
+                }
+            }
+            if root.icon == "new-folder" : Rectangle {
+                width: 14px;
+                height: 28px;
+                background: transparent;
+                NewFolderIcon {
+                    y: (parent.height - self.height) / 2;
+                    icon-color: FloworkTheme.text-secondary;
+                }
+            }
+            if root.icon == "terminal" : Rectangle {
+                width: 14px;
+                height: 28px;
+                background: transparent;
+                TerminalIcon {
+                    y: (parent.height - self.height) / 2;
+                    icon-color: FloworkTheme.text-secondary;
+                }
+            }
+            if root.icon == "properties" : Rectangle {
+                width: 14px;
+                height: 28px;
+                background: transparent;
+                GearIcon {
+                    width: 14px;
+                    height: 14px;
+                    y: (parent.height - self.height) / 2;
+                    icon-color: FloworkTheme.text-secondary;
+                }
+            }
+
+            Text {
+                text: root.label;
+                color: root.danger ? FloworkTheme.text-danger
+                    : root.active ? FloworkTheme.text-primary
+                    : FloworkTheme.text-secondary;
+                font-size: 12px;
+                font-weight: root.active ? 600 : 400;
+                vertical-alignment: center;
+            }
+        }
+
+        ta := TouchArea {
+            mouse-cursor: root.is-enabled ? pointer : default;
+            clicked => {
+                if (root.is-enabled) {
+                    root.triggered();
+                }
+            }
+        }
+    }
+}
+
+component ActionModalButton inherits FocusScope {
+    in property <string> label;
+    in property <bool> is-enabled: true;
+    in property <bool> primary: false;
+    in property <bool> danger: false;
+    callback triggered();
+
+    height: 30px;
+    min-width: btn-label.preferred-width + 20px;
+
+    key-pressed(event) => {
+        if (root.is-enabled && (event.text == Key.Return || event.text == " ")) {
+            root.triggered();
+            return accept;
+        }
+        return reject;
+    }
+
+    Rectangle {
+        width: parent.width;
+        height: parent.height;
+        border-radius: FloworkTheme.radius-sm;
+        opacity: root.is-enabled ? 1.0 : 0.42;
+        background: root.danger
+            ? (ta.has-hover && root.is-enabled ? #5e202ee8 : #421822d8)
+            : root.primary
+                ? (ta.has-hover && root.is-enabled ? FloworkTheme.glass-surface-selected : FloworkTheme.glass-surface-hover)
+                : (ta.has-hover && root.is-enabled ? FloworkTheme.glass-surface-hover : FloworkTheme.glass-surface);
+        border-width: 1px;
+        border-color: parent.has-focus ? FloworkTheme.accent-primary
+            : root.danger ? FloworkTheme.danger-border
+            : root.primary ? FloworkTheme.accent-primary-alpha-47
+            : #ffffff22;
+
+        btn-label := Text {
+            x: (parent.width - self.preferred-width) / 2;
+            y: (parent.height - self.preferred-height) / 2;
+            text: root.label;
+            color: root.danger ? FloworkTheme.text-danger
+                : root.primary ? FloworkTheme.accent-primary-bright
+                : FloworkTheme.text-primary;
+            font-size: 12px;
+            font-weight: 500;
+        }
+
+        ta := TouchArea {
+            mouse-cursor: root.is-enabled ? pointer : default;
+            clicked => {
+                if (root.is-enabled) {
+                    root.triggered();
+                }
+            }
+        }
+    }
+}
+
+export component FloworkFileBrowser inherits Rectangle {
+    // Location, filtering, and view state
+    in property <string> current-dir: "";
+    in property <string> current-folder-name: "";
+    in property <[BreadcrumbItem]> breadcrumbs: [];
+    in-out property <string> folder-search-query: "";
+    in property <string> view-mode: "grid";
+    in property <string> active-tag-filter: "";
+    in property <bool> show-hidden: false;
+    in property <bool> is-loading: false;
+    in property <int> selected-count: 0;
+
+    // Sidebar models
+    in property <[PlaceItem]> places: [];
+    in property <[StorageItem]> storage-volumes: [];
+    in property <[FavoriteItem]> favorites: [];
+    in property <[TagItem]> tags: [];
+
+    // Main content models
+    in property <[FileEntry]> all-entries: [];
+    in property <[FileEntry]> dir-entries: [];
+    in property <[FileEntry]> file-entries: [];
+
+    // Right preview panel model
+    in property <PreviewData> preview;
+
+    // Clipboard & feedback banners
+    in property <string> clipboard-status: "";
+    in property <bool> has-clipboard: false;
+    in property <string> error-message: "";
+    in property <string> info-message: "";
+    in property <bool> terminal-available: false;
+
+    // Context menu state
+    in property <bool> context-menu-open: false;
+    in property <length> context-menu-x: 120px;
+    in property <length> context-menu-y: 120px;
+    in property <[ContextMenuEntry]> context-menu-items: [];
+    in-out property <int> context-menu-active-index: 0;
+    in property <bool> context-submenu-open: false;
+    in property <string> context-submenu-title: "";
+    in property <[ContextMenuEntry]> context-submenu-items: [];
+
+    // Modal dialog states
+    in property <bool> delete-confirm-open: false;
+    in property <string> delete-target-name: "";
+    in property <bool> new-folder-dialog-open: false;
+    in-out property <string> new-folder-name-input: "";
+    in property <bool> rename-dialog-open: false;
+    in-out property <string> rename-name-input: "";
+    in property <bool> conflict-dialog-open: false;
+    in property <string> conflict-summary: "";
+    in property <bool> properties-dialog-open: false;
+
+    // Callbacks wired to Rust
+    callback navigate-to-path(string);
+    callback navigate-up();
+    callback refresh-dir();
+    callback folder-search-changed(string);
+    callback set-view-mode(string);
+    callback toggle-tag-filter(string);
+    callback clear-filters();
+
+    callback item-clicked(int, bool, bool);
+    callback item-activated(int);
+    callback item-right-clicked(int, length, length);
+    callback empty-area-right-clicked(length, length);
+    callback open-context-menu-keyboard();
+    callback context-menu-action(string);
+    callback context-menu-move(int);
+    callback close-context-menu();
+    callback close-context-submenu();
+
+    callback open-new-folder-dialog();
+    callback submit-new-folder(string);
+    callback cancel-new-folder();
+
+    callback open-rename-dialog();
+    callback submit-rename(string);
+    callback cancel-rename();
+
+    callback confirm-delete();
+    callback cancel-delete();
+    callback request-move-to-trash();
+    callback request-delete-permanent();
+
+    callback resolve-paste-conflict(string);
+
+    callback open-properties();
+    callback close-properties();
+    callback open-terminal();
+    callback open-in-editor();
+    callback run-preview();
+
+    callback copy-selected();
+    callback cut-selected();
+    callback paste-clipboard();
+    callback select-all();
+    callback toggle-hidden();
+    callback clear-error();
+    callback close-browser();
+
+    public function focus-browser() {
+        fm-keys.focus();
+    }
+
+    public function focus-context-menu() {
+        ctx-overlay.focus-menu();
+    }
+
+    public function focus-folder-search() {
+        folder-search-input.focus();
+    }
+
+    // Responsive pane breakpoints so layout never clips on smaller displays
+    property <bool> show-sidebar: root.width >= 760px;
+    property <bool> show-preview: root.width >= 960px;
+    property <length> sidebar-width: root.width >= 1220px ? 204px : 178px;
+    property <length> preview-width: root.width >= 1220px ? 292px : 254px;
+
+    border-radius: FloworkTheme.radius-md;
+    // Cyan hairline border matching the Spatial desktop palette
+    background: @linear-gradient(135deg, FloworkTheme.accent-primary-bright-alpha-67 0%, FloworkTheme.accent-primary-alpha-40 30%, #ffffff1e 55%, FloworkTheme.accent-primary-alpha-33 82%, FloworkTheme.accent-primary-bright-alpha-60 100%);
+    drop-shadow-blur: 36px;
+    drop-shadow-color: FloworkTheme.glass-shadow;
+    drop-shadow-offset-y: 14px;
+
+    // Inner dark glass frame inset by 1.5px
+    Rectangle {
+        x: 1.5px;
+        y: 1.5px;
+        width: parent.width - 3px;
+        height: parent.height - 3px;
+        border-radius: FloworkTheme.radius-md;
+        background: @linear-gradient(180deg, FloworkTheme.glass-surface 0%, FloworkTheme.glass-surface-deep 48%, FloworkTheme.desktop-bg 100%);
+        clip: true;
+
+        // Subtle cyan sheen along top inner edge
+        Rectangle {
+            x: 16px;
+            y: 0px;
+            width: parent.width - 32px;
+            height: 1px;
+            background: @linear-gradient(90deg, FloworkTheme.accent-primary-alpha-00 0%, FloworkTheme.accent-primary-bright-alpha-40 25%, #ffffff22 55%, FloworkTheme.accent-primary-bright-alpha-33 85%, FloworkTheme.accent-primary-alpha-00 100%);
+        }
+
+        fm-keys := FocusScope {
+            width: 100%;
+            height: 100%;
+
+            key-pressed(event) => {
+                // Shift+F10 or Menu key opens context menu via keyboard
+                if (event.text == Key.Menu || (event.text == Key.F10 && event.modifiers.shift)) {
+                    root.open-context-menu-keyboard();
+                    ctx-overlay.focus-menu();
+                    return accept;
+                }
+                if (event.text == Key.Return && root.selected-count == 1) {
+                    root.context-menu-action("open");
+                    return accept;
+                }
+                if (event.text == Key.F2 && root.selected-count == 1) {
+                    root.open-rename-dialog();
+                    return accept;
+                }
+                if (event.text == Key.Delete && root.selected-count > 0) {
+                    if (event.modifiers.shift) {
+                        root.request-delete-permanent();
+                    } else {
+                        root.request-move-to-trash();
+                    }
+                    return accept;
+                }
+                if (event.modifiers.control || event.modifiers.meta) {
+                    if (event.text == "a" || event.text == "A") {
+                        root.select-all();
+                        return accept;
+                    }
+                    if (event.text == "c" || event.text == "C") {
+                        root.copy-selected();
+                        return accept;
+                    }
+                    if (event.text == "x" || event.text == "X") {
+                        root.cut-selected();
+                        return accept;
+                    }
+                    if (event.text == "v" || event.text == "V") {
+                        root.paste-clipboard();
+                        return accept;
+                    }
+                    if (event.text == "h" || event.text == "H") {
+                        root.toggle-hidden();
+                        return accept;
+                    }
+                    if (event.modifiers.shift && (event.text == "n" || event.text == "N")) {
+                        root.open-new-folder-dialog();
+                        return accept;
+                    }
+                    if (event.text == "f" || event.text == "F") {
+                        folder-search-input.focus();
+                        return accept;
+                    }
+                }
+                return reject;
+            }
+
+            VerticalLayout {
+                spacing: 0px;
+
+                // ROW 1: Header (FILE MANAGER title + Search current folder... + Close)
+                Rectangle {
+                    height: 52px;
+                    background: FloworkTheme.glass-surface;
+
+                    HorizontalLayout {
+                        padding-left: 16px;
+                        padding-right: 14px;
+                        spacing: 12px;
+                        alignment: space-between;
+
+                        HorizontalLayout {
+                            spacing: 10px;
+                            alignment: start;
+
+                            Rectangle {
+                                width: 20px;
+                                height: 52px;
+                                background: transparent;
+                                FolderIcon {
+                                    x: 1px;
+                                    y: (parent.height - self.height) / 2;
+                                    icon-color: FloworkTheme.accent-primary;
+                                }
+                            }
+
+                            Text {
+                                text: "FILE MANAGER";
+                                color: FloworkTheme.text-primary;
+                                font-size: 14.5px;
+                                font-weight: 600;
+                                letter-spacing: 0.9px;
+                                vertical-alignment: center;
+                            }
+                        }
+
+                        HorizontalLayout {
+                            spacing: 10px;
+                            alignment: end;
+
+                            // Inline folder search input matching reference
+                            Rectangle {
+                                y: (parent.height - 32px) / 2;
+                                width: min(390px, max(190px, root.width * 0.34));
+                                height: 32px;
+                                border-radius: FloworkTheme.radius-chip;
+                                background: FloworkTheme.glass-surface-deep;
+                                border-width: 1px;
+                                border-color: folder-search-input.has-focus ? FloworkTheme.accent-primary-alpha-60 : #ffffff1c;
+
+                                HorizontalLayout {
+                                    padding-left: 10px;
+                                    padding-right: 8px;
+                                    spacing: 8px;
+
+                                    Rectangle {
+                                        width: 15px;
+                                        height: 32px;
+                                        background: transparent;
+                                        SearchIcon {
+                                            width: 15px;
+                                            height: 15px;
+                                            y: (parent.height - self.height) / 2;
+                                            icon-color: FloworkTheme.accent-primary;
+                                        }
+                                    }
+
+                                    Rectangle {
+                                        horizontal-stretch: 1;
+                                        background: transparent;
+
+                                        if root.folder-search-query == "" : Text {
+                                            width: parent.width;
+                                            height: parent.height;
+                                            text: "Search current folder...";
+                                            color: FloworkTheme.text-muted;
+                                            font-size: 12.5px;
+                                            vertical-alignment: center;
+                                            overflow: elide;
+                                        }
+
+                                        folder-search-input := TextInput {
+                                            width: parent.width;
+                                            height: parent.height;
+                                            text <=> root.folder-search-query;
+                                            color: FloworkTheme.text-primary;
+                                            font-size: 12.5px;
+                                            single-line: true;
+                                            vertical-alignment: center;
+                                            selection-background-color: FloworkTheme.accent-primary-alpha-27;
+                                            selection-foreground-color: #ffffff;
+
+                                            edited => {
+                                                root.folder-search-changed(self.text);
+                                            }
+                                        }
+                                    }
+
+                                    Rectangle {
+                                        y: (parent.height - 20px) / 2;
+                                        width: 38px;
+                                        height: 20px;
+                                        border-radius: FloworkTheme.radius-xs;
+                                        background: #ffffff0e;
+                                        border-width: 1px;
+                                        border-color: #ffffff18;
+
+                                        Text {
+                                            width: parent.width;
+                                            height: parent.height;
+                                            text: "Ctrl F";
+                                            color: FloworkTheme.text-muted;
+                                            font-size: 9.5px;
+                                            horizontal-alignment: center;
+                                            vertical-alignment: center;
+                                        }
+                                    }
+                                }
+                            }
+
+                            ToolbarChip {
+                                label: "×";
+                                triggered => { root.close-browser(); }
+                            }
+                        }
+                    }
+                }
+
+                // ROW 2: Breadcrumbs + View Switcher (Grid/List/Spatial) + New Folder / Terminal / Properties
+                Rectangle {
+                    height: 40px;
+                    background: FloworkTheme.glass-surface-deep;
+
+                    Rectangle {
+                        x: 0px;
+                        y: parent.height - 1px;
+                        width: parent.width;
+                        height: 1px;
+                        background: #ffffff14;
+                    }
+
+                    HorizontalLayout {
+                        padding-left: 16px;
+                        padding-right: 14px;
+                        spacing: 10px;
+                        alignment: space-between;
+
+                        // Interactive Breadcrumbs
+                        HorizontalLayout {
+                            spacing: 6px;
+                            alignment: start;
+                            horizontal-stretch: 1;
+
+                            for crumb[idx] in root.breadcrumbs : HorizontalLayout {
+                                spacing: 6px;
+
+                                if idx > 0 : Text {
+                                    text: ">";
+                                    color: FloworkTheme.text-muted;
+                                    font-size: 11.5px;
+                                    vertical-alignment: center;
+                                }
+
+                                Rectangle {
+                                    y: (parent.height - 24px) / 2;
+                                    height: 24px;
+                                    width: crumb-txt.preferred-width + 10px;
+                                    border-radius: FloworkTheme.radius-xs;
+                                    background: crumb-ta.has-hover ? FloworkTheme.glass-surface-hover : transparent;
+
+                                    crumb-txt := Text {
+                                        x: 5px;
+                                        y: (parent.height - self.preferred-height) / 2;
+                                        text: crumb.label;
+                                        color: idx == root.breadcrumbs.length - 1
+                                            ? FloworkTheme.text-primary
+                                            : FloworkTheme.text-secondary;
+                                        font-size: 12px;
+                                        font-weight: idx == root.breadcrumbs.length - 1 ? 600 : 400;
+                                    }
+
+                                    crumb-ta := TouchArea {
+                                        mouse-cursor: pointer;
+                                        clicked => { root.navigate-to-path(crumb.path); }
+                                    }
+                                }
+                            }
+                        }
+
+                        // View Mode + Primary Actions Toolbar
+                        HorizontalLayout {
+                            spacing: 4px;
+                            alignment: end;
+
+                            ToolbarChip {
+                                label: "Grid";
+                                icon: "grid";
+                                active: root.view-mode == "grid";
+                                triggered => { root.set-view-mode("grid"); }
+                            }
+                            ToolbarChip {
+                                label: "List";
+                                icon: "list";
+                                active: root.view-mode == "list";
+                                triggered => { root.set-view-mode("list"); }
+                            }
+                            ToolbarChip {
+                                label: "Spatial";
+                                icon: "spatial";
+                                active: root.view-mode == "spatial";
+                                triggered => { root.set-view-mode("spatial"); }
+                            }
+
+                            Rectangle {
+                                y: (parent.height - 18px) / 2;
+                                width: 1px;
+                                height: 18px;
+                                background: #ffffff1c;
+                            }
+
+                            ToolbarChip {
+                                label: "New Folder";
+                                icon: "new-folder";
+                                triggered => { root.open-new-folder-dialog(); }
+                            }
+                            ToolbarChip {
+                                label: "Terminal";
+                                icon: "terminal";
+                                is-enabled: root.terminal-available;
+                                triggered => { root.open-terminal(); }
+                            }
+                            ToolbarChip {
+                                label: "Properties";
+                                icon: "properties";
+                                triggered => { root.open-properties(); }
+                            }
+                        }
+                    }
+                }
+
+                // Error / Info / Clipboard status strip (when active)
+                if root.error-message != "" : Rectangle {
+                    height: 32px;
+                    background: FloworkTheme.danger-bg;
+
+                    Rectangle {
+                        x: 0px;
+                        y: parent.height - 1px;
+                        width: parent.width;
+                        height: 1px;
+                        background: FloworkTheme.danger-border;
+                    }
+
+                    HorizontalLayout {
+                        padding-left: 16px;
+                        padding-right: 12px;
+                        alignment: space-between;
+
+                        Text {
+                            text: "Error: " + root.error-message;
+                            color: FloworkTheme.text-danger;
+                            font-size: 12px;
+                            vertical-alignment: center;
+                            overflow: elide;
+                        }
+
+                        ToolbarChip {
+                            label: "Dismiss";
+                            triggered => { root.clear-error(); }
+                        }
+                    }
+                }
+
+                if root.error-message == "" && (root.info-message != "" || root.clipboard-status != "") : Rectangle {
+                    height: 26px;
+                    background: FloworkTheme.glass-surface;
+
+                    Rectangle {
+                        x: 0px;
+                        y: parent.height - 1px;
+                        width: parent.width;
+                        height: 1px;
+                        background: FloworkTheme.accent-primary-alpha-14;
+                    }
+
+                    HorizontalLayout {
+                        padding-left: 16px;
+                        padding-right: 16px;
+                        alignment: space-between;
+
+                        Text {
+                            text: root.info-message != "" ? root.info-message : root.clipboard-status;
+                            color: FloworkTheme.text-secondary;
+                            font-size: 11px;
+                            vertical-alignment: center;
+                            overflow: elide;
+                        }
+
+                        if root.info-message != "" && root.clipboard-status != "" : Text {
+                            text: root.clipboard-status;
+                            color: FloworkTheme.accent-primary;
+                            font-size: 11px;
+                            vertical-alignment: center;
+                        }
+                    }
+                }
+
+                // MAIN 3-PANE BODY
+                HorizontalLayout {
+                    vertical-stretch: 1;
+                    spacing: 0px;
+
+                    // LEFT SIDEBAR: PLACES, STORAGE, FAVORITES, TAGS
+                    if root.show-sidebar : Rectangle {
+                        width: root.sidebar-width;
+                        background: FloworkTheme.glass-surface-deep;
+
+                        Rectangle {
+                            x: parent.width - 1px;
+                            y: 0px;
+                            width: 1px;
+                            height: parent.height;
+                            background: #ffffff14;
+                        }
+
+                        ScrollView {
+                            x: 0px;
+                            y: 0px;
+                            width: parent.width - 1px;
+                            height: parent.height;
+                            mouse-drag-pan-enabled: true;
+                            content-height: sidebar-col.preferred-height + 24px;
+
+                            sidebar-col := VerticalLayout {
+                                padding: 14px;
+                                spacing: 14px;
+                                alignment: start;
+
+                                // PLACES
+                                VerticalLayout {
+                                    spacing: 4px;
+                                    Text {
+                                        text: "PLACES";
+                                        color: FloworkTheme.text-muted;
+                                        font-size: 10.5px;
+                                        font-weight: 600;
+                                        letter-spacing: 0.9px;
+                                    }
+
+                                    for place in root.places : Rectangle {
+                                        height: 28px;
+                                        border-radius: FloworkTheme.radius-sm;
+                                        opacity: place.exists ? 1.0 : 0.45;
+                                        background: root.current-dir == place.path ? FloworkTheme.glass-surface-selected
+                                            : (place-ta.has-hover && place.exists) ? FloworkTheme.glass-surface-hover
+                                            : transparent;
+
+                                        HorizontalLayout {
+                                            padding-left: 8px;
+                                            padding-right: 8px;
+                                            spacing: 8px;
+
+                                            Rectangle {
+                                                width: 14px;
+                                                height: 28px;
+                                                background: transparent;
+                                                if place.icon-kind == "home" : HomeIcon {
+                                                    y: (parent.height - self.height) / 2;
+                                                    icon-color: root.current-dir == place.path ? FloworkTheme.accent-primary : FloworkTheme.text-secondary;
+                                                }
+                                                if place.icon-kind == "workspace" : StartStarIcon {
+                                                    y: (parent.height - self.height) / 2;
+                                                    icon-color: FloworkTheme.accent-primary;
+                                                }
+                                                if place.icon-kind == "downloads" : DownloadIcon {
+                                                    y: (parent.height - self.height) / 2;
+                                                    icon-color: FloworkTheme.text-secondary;
+                                                }
+                                                if place.icon-kind != "home" && place.icon-kind != "workspace" && place.icon-kind != "downloads" : FolderIcon {
+                                                    width: 14px;
+                                                    height: 14px;
+                                                    y: (parent.height - self.height) / 2;
+                                                    icon-color: FloworkTheme.text-secondary;
+                                                }
+                                            }
+
+                                            Text {
+                                                text: place.exists ? place.label : (place.label + " (missing)");
+                                                color: root.current-dir == place.path ? FloworkTheme.text-primary : FloworkTheme.text-secondary;
+                                                font-size: 12px;
+                                                vertical-alignment: center;
+                                                overflow: elide;
+                                            }
+                                        }
+
+                                        place-ta := TouchArea {
+                                            mouse-cursor: place.exists ? pointer : default;
+                                            clicked => {
+                                                if (place.exists) {
+                                                    root.navigate-to-path(place.path);
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+
+                                // STORAGE (Real local volumes or honest empty state)
+                                VerticalLayout {
+                                    spacing: 4px;
+                                    Text {
+                                        text: "STORAGE";
+                                        color: FloworkTheme.text-muted;
+                                        font-size: 10.5px;
+                                        font-weight: 600;
+                                        letter-spacing: 0.9px;
+                                    }
+
+                                    if root.storage-volumes.length == 0 : Text {
+                                        text: "No local volumes detected";
+                                        color: FloworkTheme.text-muted;
+                                        font-size: 11px;
+                                        wrap: word-wrap;
+                                    }
+
+                                    for vol in root.storage-volumes : Rectangle {
+                                        height: 36px;
+                                        border-radius: FloworkTheme.radius-sm;
+                                        background: vol-ta.has-hover ? FloworkTheme.glass-surface-hover : transparent;
+
+                                        VerticalLayout {
+                                            padding-left: 8px;
+                                            padding-right: 6px;
+                                            alignment: center;
+                                            spacing: 2px;
+
+                                            HorizontalLayout {
+                                                spacing: 6px;
+                                                Rectangle {
+                                                    width: 14px;
+                                                    height: 14px;
+                                                    background: transparent;
+                                                    DriveIcon { icon-color: FloworkTheme.text-secondary; }
+                                                }
+                                                Text {
+                                                    text: vol.name;
+                                                    color: FloworkTheme.text-secondary;
+                                                    font-size: 11.5px;
+                                                    overflow: elide;
+                                                }
+                                            }
+
+                                            Text {
+                                                text: vol.usage-display;
+                                                color: FloworkTheme.text-muted;
+                                                font-size: 10px;
+                                                overflow: elide;
+                                            }
+                                        }
+
+                                        vol-ta := TouchArea {
+                                            mouse-cursor: pointer;
+                                            clicked => { root.navigate-to-path(vol.mount-point); }
+                                        }
+                                    }
+                                }
+
+                                // FAVORITES (Real persisted favorites or honest empty state)
+                                VerticalLayout {
+                                    spacing: 4px;
+                                    Text {
+                                        text: "FAVORITES";
+                                        color: FloworkTheme.text-muted;
+                                        font-size: 10.5px;
+                                        font-weight: 600;
+                                        letter-spacing: 0.9px;
+                                    }
+
+                                    if root.favorites.length == 0 : Text {
+                                        text: "None yet (right-click item)";
+                                        color: FloworkTheme.text-muted;
+                                        font-size: 11px;
+                                        wrap: word-wrap;
+                                    }
+
+                                    for fav in root.favorites : Rectangle {
+                                        height: 26px;
+                                        border-radius: FloworkTheme.radius-sm;
+                                        opacity: fav.exists ? 1.0 : 0.45;
+                                        background: fav-ta.has-hover && fav.exists ? FloworkTheme.glass-surface-hover : transparent;
+
+                                        HorizontalLayout {
+                                            padding-left: 8px;
+                                            padding-right: 6px;
+                                            spacing: 7px;
+
+                                            Rectangle {
+                                                width: 13px;
+                                                height: 26px;
+                                                background: transparent;
+                                                StarFilledIcon { y: (parent.height - self.height) / 2; }
+                                            }
+
+                                            Text {
+                                                text: fav.label;
+                                                color: FloworkTheme.text-secondary;
+                                                font-size: 12px;
+                                                vertical-alignment: center;
+                                                overflow: elide;
+                                            }
+                                        }
+
+                                        fav-ta := TouchArea {
+                                            mouse-cursor: fav.exists ? pointer : default;
+                                            clicked => {
+                                                if (fav.exists) {
+                                                    root.navigate-to-path(fav.path);
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+
+                                // TAGS (Real persisted tags or honest empty state)
+                                VerticalLayout {
+                                    spacing: 4px;
+                                    Text {
+                                        text: "TAGS";
+                                        color: FloworkTheme.text-muted;
+                                        font-size: 10.5px;
+                                        font-weight: 600;
+                                        letter-spacing: 0.9px;
+                                    }
+
+                                    if root.tags.length == 0 : Text {
+                                        text: "No tags yet (right-click item)";
+                                        color: FloworkTheme.text-muted;
+                                        font-size: 11px;
+                                        wrap: word-wrap;
+                                    }
+
+                                    for tag in root.tags : Rectangle {
+                                        height: 26px;
+                                        border-radius: FloworkTheme.radius-sm;
+                                        background: tag.active ? FloworkTheme.glass-surface-selected
+                                            : tag-ta.has-hover ? FloworkTheme.glass-surface-hover
+                                            : transparent;
+
+                                        HorizontalLayout {
+                                            padding-left: 8px;
+                                            padding-right: 8px;
+                                            alignment: space-between;
+
+                                            HorizontalLayout {
+                                                spacing: 8px;
+                                                Rectangle {
+                                                    y: (parent.height - 8px) / 2;
+                                                    width: 8px;
+                                                    height: 8px;
+                                                    border-radius: FloworkTheme.radius-xs;
+                                                    background: tag.dot-color;
+                                                }
+                                                Text {
+                                                    text: tag.name;
+                                                    color: tag.active ? FloworkTheme.text-primary : FloworkTheme.text-secondary;
+                                                    font-size: 12px;
+                                                    vertical-alignment: center;
+                                                }
+                                            }
+
+                                            Text {
+                                                text: tag.count;
+                                                color: FloworkTheme.text-muted;
+                                                font-size: 10.5px;
+                                                vertical-alignment: center;
+                                            }
+                                        }
+
+                                        tag-ta := TouchArea {
+                                            mouse-cursor: pointer;
+                                            clicked => { root.toggle-tag-filter(tag.name); }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // CENTER MAIN FILE/FOLDER PANEL
+                    center-pane := Rectangle {
+                        horizontal-stretch: 1;
+                        background: transparent;
+                        clip: true;
+
+                        // Empty-area right-click capture underneath items
+                        empty-bg-ta := TouchArea {
+                            pointer-event(event) => {
+                                if (event.button == PointerEventButton.right && event.kind == PointerEventKind.down) {
+                                    root.empty-area-right-clicked(
+                                        self.absolute-position.x + self.mouse-x - root.absolute-position.x,
+                                        self.absolute-position.y + self.mouse-y - root.absolute-position.y
+                                    );
+                                }
+                            }
+                        }
+
+                        VerticalLayout {
+                            padding: 16px;
+                            spacing: 12px;
+
+                            // Folder heading + selection/filter badges
+                            HorizontalLayout {
+                                alignment: space-between;
+                                spacing: 10px;
+
+                                HorizontalLayout {
+                                    spacing: 10px;
+                                    alignment: start;
+
+                                    Text {
+                                        text: root.current-folder-name + "/";
+                                        color: FloworkTheme.text-primary;
+                                        font-size: 16px;
+                                        font-weight: 600;
+                                        vertical-alignment: center;
+                                    }
+
+                                    if root.selected-count > 1 : Rectangle {
+                                        y: (parent.height - 22px) / 2;
+                                        height: 22px;
+                                        width: sel-badge.preferred-width + 14px;
+                                        border-radius: FloworkTheme.radius-sm;
+                                        background: FloworkTheme.glass-surface-selected;
+                                        border-width: 1px;
+                                        border-color: FloworkTheme.accent-primary-alpha-40;
+
+                                        sel-badge := Text {
+                                            x: 7px;
+                                            y: (parent.height - self.preferred-height) / 2;
+                                            text: root.selected-count + " selected";
+                                            color: FloworkTheme.accent-primary-bright;
+                                            font-size: 11px;
+                                        }
+                                    }
+
+                                    if root.active-tag-filter != "" : ToolbarChip {
+                                        label: "Tag: " + root.active-tag-filter + " ×";
+                                        active: true;
+                                        triggered => { root.clear-filters(); }
+                                    }
+                                }
+
+                                ToolbarChip {
+                                    label: "Up";
+                                    triggered => { root.navigate-up(); }
+                                }
+                            }
+
+                            // Loading State
+                            if root.is-loading : Rectangle {
+                                vertical-stretch: 1;
+                                background: transparent;
+                                Text {
+                                    text: "Loading folder contents...";
+                                    color: FloworkTheme.text-secondary;
+                                    font-size: 13px;
+                                    horizontal-alignment: center;
+                                    vertical-alignment: center;
+                                }
+                            }
+
+                            // Empty State
+                            if !root.is-loading && root.all-entries.length == 0 : Rectangle {
+                                vertical-stretch: 1;
+                                background: transparent;
+
+                                VerticalLayout {
+                                    alignment: center;
+                                    spacing: 8px;
+
+                                    Text {
+                                        text: (root.folder-search-query != "" || root.active-tag-filter != "")
+                                            ? "No items match the active filter."
+                                            : "This folder is empty.";
+                                        color: FloworkTheme.text-secondary;
+                                        font-size: 13.5px;
+                                        horizontal-alignment: center;
+                                    }
+
+                                    Text {
+                                        text: "Right-click anywhere here or press Shift+F10 / Menu for folder actions.";
+                                        color: FloworkTheme.text-muted;
+                                        font-size: 11.5px;
+                                        horizontal-alignment: center;
+                                    }
+                                }
+                            }
+
+                            // GRID VIEW (Matching Reference: SUBDIRECTORIES + FILES 2-col cards)
+                            if !root.is-loading && root.all-entries.length > 0 && root.view-mode == "grid" : grid-scroll := ScrollView {
+                                vertical-stretch: 1;
+                                mouse-drag-pan-enabled: true;
+                                property <int> cols: self.width < 440px ? 1 : 2;
+                                property <length> card-w: cols == 1 ? self.width - 4px : (self.width - 14px) / 2;
+                                property <int> dir-rows: root.dir-entries.length == 0 ? 0
+                                    : (cols == 1 ? root.dir-entries.length : Math.floor((root.dir-entries.length + 1) / 2.0));
+                                property <int> file-rows: root.file-entries.length == 0 ? 0
+                                    : (cols == 1 ? root.file-entries.length : Math.floor((root.file-entries.length + 1) / 2.0));
+                                property <length> dirs-section-h: root.dir-entries.length == 0 ? 0px : (24px + dir-rows * 66px + 14px);
+                                property <length> files-section-h: root.file-entries.length == 0 ? 0px : (24px + file-rows * 66px + 12px);
+                                content-height: max(self.height, dirs-section-h + files-section-h + 16px);
+
+                                // Background right-click inside scrollable canvas
+                                grid-empty-ta := TouchArea {
+                                    width: parent.width;
+                                    height: parent.content-height;
+                                    pointer-event(event) => {
+                                        if (event.button == PointerEventButton.right && event.kind == PointerEventKind.down) {
+                                            root.empty-area-right-clicked(
+                                                self.absolute-position.x + self.mouse-x - root.absolute-position.x,
+                                                self.absolute-position.y + self.mouse-y - root.absolute-position.y
+                                            );
+                                        }
+                                    }
+                                }
+
+                                if root.dir-entries.length > 0 : Text {
+                                    x: 0px;
+                                    y: 0px;
+                                    text: "SUBDIRECTORIES";
+                                    color: FloworkTheme.text-muted;
+                                    font-size: 10.5px;
+                                    font-weight: 600;
+                                    letter-spacing: 0.9px;
+                                }
+
+                                for dir[i] in root.dir-entries : Rectangle {
+                                    x: grid-scroll.cols == 1 ? 0px : (Math.mod(i, 2) * (grid-scroll.card-w + 10px));
+                                    y: 24px + (grid-scroll.cols == 1 ? i : Math.floor(i / 2.0)) * 66px;
+                                    width: grid-scroll.card-w;
+                                    height: 56px;
+                                    border-radius: FloworkTheme.radius-control;
+                                    background: dir.selected ? FloworkTheme.glass-surface-selected
+                                        : dir-ta.has-hover ? FloworkTheme.glass-surface-hover
+                                        : FloworkTheme.glass-surface;
+                                    border-width: dir.selected ? 1.5px : 1px;
+                                    border-color: dir.selected ? FloworkTheme.accent-primary
+                                        : dir-ta.has-hover ? FloworkTheme.accent-primary-alpha-27
+                                        : #ffffff18;
+                                    drop-shadow-blur: dir.selected ? 16px : 0px;
+                                    drop-shadow-color: FloworkTheme.accent-primary-alpha-20;
+                                    animate background { duration: 100ms; easing: ease-out; }
+
+                                    HorizontalLayout {
+                                        padding-left: 12px;
+                                        padding-right: 12px;
+                                        spacing: 11px;
+
+                                        Rectangle {
+                                            width: 22px;
+                                            height: 56px;
+                                            background: transparent;
+                                            EntryIcon {
+                                                y: (parent.height - self.height) / 2;
+                                                kind: dir.icon-kind;
+                                            }
+                                        }
+
+                                        VerticalLayout {
+                                            alignment: center;
+                                            spacing: 2px;
+                                            horizontal-stretch: 1;
+
+                                            Text {
+                                                text: dir.name;
+                                                color: dir.selected ? #ffffff : FloworkTheme.text-primary;
+                                                font-size: 13px;
+                                                font-weight: 500;
+                                                overflow: elide;
+                                            }
+
+                                            Text {
+                                                text: dir.is-symlink ? ("Link • " + dir.size-display) : dir.size-display;
+                                                color: FloworkTheme.text-muted;
+                                                font-size: 11px;
+                                                overflow: elide;
+                                            }
+                                        }
+                                    }
+
+                                    dir-ta := TouchArea {
+                                        mouse-cursor: pointer;
+                                        pointer-event(event) => {
+                                            if (event.button == PointerEventButton.right && event.kind == PointerEventKind.down) {
+                                                root.item-right-clicked(
+                                                    dir.index,
+                                                    self.absolute-position.x + self.mouse-x - root.absolute-position.x,
+                                                    self.absolute-position.y + self.mouse-y - root.absolute-position.y
+                                                );
+                                            } else if (event.button == PointerEventButton.left && event.kind == PointerEventKind.down) {
+                                                if (dir.selected && !event.modifiers.control && !event.modifiers.shift) {
+                                                    root.item-activated(dir.index);
+                                                } else {
+                                                    root.item-clicked(dir.index, event.modifiers.control, event.modifiers.shift);
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+
+                                if root.file-entries.length > 0 : Text {
+                                    x: 0px;
+                                    y: grid-scroll.dirs-section-h;
+                                    text: "FILES";
+                                    color: FloworkTheme.text-muted;
+                                    font-size: 10.5px;
+                                    font-weight: 600;
+                                    letter-spacing: 0.9px;
+                                }
+
+                                for file[i] in root.file-entries : Rectangle {
+                                    x: grid-scroll.cols == 1 ? 0px : (Math.mod(i, 2) * (grid-scroll.card-w + 10px));
+                                    y: grid-scroll.dirs-section-h + 24px + (grid-scroll.cols == 1 ? i : Math.floor(i / 2.0)) * 66px;
+                                    width: grid-scroll.card-w;
+                                    height: 56px;
+                                    border-radius: FloworkTheme.radius-control;
+                                    background: file.selected ? FloworkTheme.glass-surface-selected
+                                        : file-ta.has-hover ? FloworkTheme.glass-surface-hover
+                                        : FloworkTheme.glass-surface;
+                                    border-width: file.selected ? 1.5px : 1px;
+                                    border-color: file.selected ? FloworkTheme.accent-primary
+                                        : file-ta.has-hover ? FloworkTheme.accent-primary-alpha-27
+                                        : #ffffff18;
+                                    drop-shadow-blur: file.selected ? 18px : 0px;
+                                    drop-shadow-color: FloworkTheme.accent-primary-alpha-22;
+                                    animate background { duration: 100ms; easing: ease-out; }
+
+                                    HorizontalLayout {
+                                        padding-left: 12px;
+                                        padding-right: 12px;
+                                        spacing: 11px;
+
+                                        Rectangle {
+                                            width: 22px;
+                                            height: 56px;
+                                            background: transparent;
+                                            EntryIcon {
+                                                y: (parent.height - self.height) / 2;
+                                                kind: file.icon-kind;
+                                            }
+                                        }
+
+                                        VerticalLayout {
+                                            alignment: center;
+                                            spacing: 2px;
+                                            horizontal-stretch: 1;
+
+                                            Text {
+                                                text: file.name;
+                                                color: file.selected ? #ffffff : FloworkTheme.text-primary;
+                                                font-size: 13px;
+                                                font-weight: file.selected ? 600 : 500;
+                                                overflow: elide;
+                                            }
+
+                                            Text {
+                                                text: file.is-symlink ? ("Link • " + file.size-display) : file.size-display;
+                                                color: FloworkTheme.text-muted;
+                                                font-size: 11px;
+                                                overflow: elide;
+                                            }
+                                        }
+                                    }
+
+                                    file-ta := TouchArea {
+                                        mouse-cursor: pointer;
+                                        pointer-event(event) => {
+                                            if (event.button == PointerEventButton.right && event.kind == PointerEventKind.down) {
+                                                root.item-right-clicked(
+                                                    file.index,
+                                                    self.absolute-position.x + self.mouse-x - root.absolute-position.x,
+                                                    self.absolute-position.y + self.mouse-y - root.absolute-position.y
+                                                );
+                                            } else if (event.button == PointerEventButton.left && event.kind == PointerEventKind.down) {
+                                                root.item-clicked(file.index, event.modifiers.control, event.modifiers.shift);
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            // LIST VIEW (Columnar table: Name, Type, Size, Modified)
+                            if !root.is-loading && root.all-entries.length > 0 && root.view-mode == "list" : VerticalLayout {
+                                vertical-stretch: 1;
+                                spacing: 4px;
+
+                                Rectangle {
+                                    height: 24px;
+                                    background: transparent;
+                                    HorizontalLayout {
+                                        padding-left: 10px;
+                                        padding-right: 10px;
+                                        spacing: 10px;
+                                        Text { text: "NAME"; horizontal-stretch: 3; color: FloworkTheme.text-muted; font-size: 10.5px; font-weight: 600; }
+                                        Text { text: "TYPE"; horizontal-stretch: 2; color: FloworkTheme.text-muted; font-size: 10.5px; font-weight: 600; }
+                                        Text { text: "SIZE"; width: 72px; color: FloworkTheme.text-muted; font-size: 10.5px; font-weight: 600; horizontal-alignment: right; }
+                                        Text { text: "MODIFIED"; width: 112px; color: FloworkTheme.text-muted; font-size: 10.5px; font-weight: 600; horizontal-alignment: right; }
+                                    }
+                                }
+
+                                ScrollView {
+                                    vertical-stretch: 1;
+                                    mouse-drag-pan-enabled: true;
+                                    content-height: max(self.height, root.all-entries.length * 38px + 12px);
+
+                                    list-empty-ta := TouchArea {
+                                        width: parent.width;
+                                        height: parent.content-height;
+                                        pointer-event(event) => {
+                                            if (event.button == PointerEventButton.right && event.kind == PointerEventKind.down) {
+                                                root.empty-area-right-clicked(
+                                                    self.absolute-position.x + self.mouse-x - root.absolute-position.x,
+                                                    self.absolute-position.y + self.mouse-y - root.absolute-position.y
+                                                );
+                                            }
+                                        }
+                                    }
+
+                                    VerticalLayout {
+                                        spacing: 2px;
+
+                                        for item in root.all-entries : Rectangle {
+                                            height: 36px;
+                                            border-radius: FloworkTheme.radius-sm;
+                                            background: item.selected ? FloworkTheme.glass-surface-selected
+                                                : row-ta.has-hover ? FloworkTheme.glass-surface-hover
+                                                : transparent;
+                                            border-width: item.selected ? 1px : 0px;
+                                            border-color: FloworkTheme.accent-primary;
+
+                                            HorizontalLayout {
+                                                padding-left: 10px;
+                                                padding-right: 10px;
+                                                spacing: 10px;
+
+                                                HorizontalLayout {
+                                                    horizontal-stretch: 3;
+                                                    spacing: 8px;
+                                                    Rectangle {
+                                                        width: 20px;
+                                                        height: 36px;
+                                                        background: transparent;
+                                                        EntryIcon {
+                                                            y: (parent.height - self.height) / 2;
+                                                            kind: item.icon-kind;
+                                                        }
+                                                    }
+                                                    Text {
+                                                        text: item.name;
+                                                        color: item.selected ? #ffffff : FloworkTheme.text-primary;
+                                                        font-size: 12.5px;
+                                                        vertical-alignment: center;
+                                                        overflow: elide;
+                                                    }
+                                                }
+
+                                                Text {
+                                                    horizontal-stretch: 2;
+                                                    text: item.type-label;
+                                                    color: FloworkTheme.text-secondary;
+                                                    font-size: 11.5px;
+                                                    vertical-alignment: center;
+                                                    overflow: elide;
+                                                }
+
+                                                Text {
+                                                    width: 72px;
+                                                    text: item.size-display;
+                                                    color: FloworkTheme.text-secondary;
+                                                    font-size: 11.5px;
+                                                    horizontal-alignment: right;
+                                                    vertical-alignment: center;
+                                                }
+
+                                                Text {
+                                                    width: 112px;
+                                                    text: item.modified-display;
+                                                    color: FloworkTheme.text-muted;
+                                                    font-size: 11px;
+                                                    horizontal-alignment: right;
+                                                    vertical-alignment: center;
+                                                    overflow: elide;
+                                                }
+                                            }
+
+                                            row-ta := TouchArea {
+                                                mouse-cursor: pointer;
+                                                pointer-event(event) => {
+                                                    if (event.button == PointerEventButton.right && event.kind == PointerEventKind.down) {
+                                                        root.item-right-clicked(
+                                                            item.index,
+                                                            self.absolute-position.x + self.mouse-x - root.absolute-position.x,
+                                                            self.absolute-position.y + self.mouse-y - root.absolute-position.y
+                                                        );
+                                                    } else if (event.button == PointerEventButton.left && event.kind == PointerEventKind.down) {
+                                                        if (item.selected && item.is-dir && !event.modifiers.control && !event.modifiers.shift) {
+                                                            root.item-activated(item.index);
+                                                        } else {
+                                                            root.item-clicked(item.index, event.modifiers.control, event.modifiers.shift);
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            // SPATIAL VIEW (Grouped visual nodes showing category cluster, type & metadata)
+                            if !root.is-loading && root.all-entries.length > 0 && root.view-mode == "spatial" : spatial-scroll := ScrollView {
+                                vertical-stretch: 1;
+                                mouse-drag-pan-enabled: true;
+                                property <int> cols: self.width < 460px ? 1 : 2;
+                                property <length> node-w: cols == 1 ? self.width - 4px : (self.width - 14px) / 2;
+                                property <int> rows: cols == 1 ? root.all-entries.length : Math.floor((root.all-entries.length + 1) / 2.0);
+                                content-height: max(self.height, rows * 84px + 16px);
+
+                                spatial-empty-ta := TouchArea {
+                                    width: parent.width;
+                                    height: parent.content-height;
+                                    pointer-event(event) => {
+                                        if (event.button == PointerEventButton.right && event.kind == PointerEventKind.down) {
+                                            root.empty-area-right-clicked(
+                                                self.absolute-position.x + self.mouse-x - root.absolute-position.x,
+                                                self.absolute-position.y + self.mouse-y - root.absolute-position.y
+                                            );
+                                        }
+                                    }
+                                }
+
+                                for item[i] in root.all-entries : Rectangle {
+                                    x: spatial-scroll.cols == 1 ? 0px : (Math.mod(i, 2) * (spatial-scroll.node-w + 10px));
+                                    y: (spatial-scroll.cols == 1 ? i : Math.floor(i / 2.0)) * 84px;
+                                    width: spatial-scroll.node-w;
+                                    height: 74px;
+                                    border-radius: FloworkTheme.radius-control;
+                                    background: item.selected
+                                        ? @linear-gradient(135deg, FloworkTheme.glass-surface-selected 0%, FloworkTheme.glass-surface-deep 100%)
+                                        : @linear-gradient(135deg, FloworkTheme.glass-surface 0%, FloworkTheme.glass-surface-deep 100%);
+                                    border-width: item.selected ? 1.5px : 1px;
+                                    border-color: item.selected ? FloworkTheme.accent-primary
+                                        : sp-ta.has-hover ? FloworkTheme.accent-primary-alpha-33
+                                        : #ffffff1a;
+
+                                    VerticalLayout {
+                                        padding: 10px;
+                                        spacing: 4px;
+
+                                        HorizontalLayout {
+                                            alignment: space-between;
+                                            spacing: 8px;
+
+                                            HorizontalLayout {
+                                                spacing: 8px;
+                                                horizontal-stretch: 1;
+                                                EntryIcon { kind: item.icon-kind; }
+                                                Text {
+                                                    text: item.name;
+                                                    color: FloworkTheme.text-primary;
+                                                    font-size: 13px;
+                                                    font-weight: 600;
+                                                    vertical-alignment: center;
+                                                    overflow: elide;
+                                                }
+                                            }
+
+                                            Text {
+                                                text: item.spatial-group;
+                                                color: FloworkTheme.accent-primary;
+                                                font-size: 10px;
+                                                vertical-alignment: center;
+                                            }
+                                        }
+
+                                        HorizontalLayout {
+                                            alignment: space-between;
+                                            Text {
+                                                text: item.type-label;
+                                                color: FloworkTheme.text-secondary;
+                                                font-size: 11px;
+                                                overflow: elide;
+                                            }
+                                            Text {
+                                                text: item.size-display + " • " + item.modified-display;
+                                                color: FloworkTheme.text-muted;
+                                                font-size: 10.5px;
+                                            }
+                                        }
+                                    }
+
+                                    sp-ta := TouchArea {
+                                        mouse-cursor: pointer;
+                                        pointer-event(event) => {
+                                            if (event.button == PointerEventButton.right && event.kind == PointerEventKind.down) {
+                                                root.item-right-clicked(
+                                                    item.index,
+                                                    self.absolute-position.x + self.mouse-x - root.absolute-position.x,
+                                                    self.absolute-position.y + self.mouse-y - root.absolute-position.y
+                                                );
+                                            } else if (event.button == PointerEventButton.left && event.kind == PointerEventKind.down) {
+                                                if (item.selected && item.is-dir && !event.modifiers.control && !event.modifiers.shift) {
+                                                    root.item-activated(item.index);
+                                                } else {
+                                                    root.item-clicked(item.index, event.modifiers.control, event.modifiers.shift);
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // RIGHT PREVIEW & METADATA PANEL
+                    if root.show-preview : Rectangle {
+                        width: root.preview-width;
+                        background: FloworkTheme.glass-surface-deep;
+
+                        Rectangle {
+                            x: 0px;
+                            y: 0px;
+                            width: 1px;
+                            height: parent.height;
+                            background: #ffffff14;
+                        }
+
+                        VerticalLayout {
+                            padding: 16px;
+                            spacing: 12px;
+
+                            Text {
+                                text: root.preview.title;
+                                color: FloworkTheme.text-primary;
+                                font-size: 13.5px;
+                                font-weight: 600;
+                                overflow: elide;
+                            }
+
+                            // Safe Visual / Image Preview Card (when image is available)
+                            if root.preview.has-image : Rectangle {
+                                height: 148px;
+                                border-radius: FloworkTheme.radius-control;
+                                background: FloworkTheme.desktop-bg;
+                                border-width: 1px;
+                                border-color: FloworkTheme.accent-primary-alpha-22;
+                                clip: true;
+
+                                Image {
+                                    x: 8px;
+                                    y: 8px;
+                                    width: parent.width - 16px;
+                                    height: parent.height - 16px;
+                                    source: root.preview.preview-image;
+                                    image-fit: contain;
+                                }
+                            }
+
+                            // Safe Bounded Code / Text / Metadata Preview Box
+                            Rectangle {
+                                vertical-stretch: 1;
+                                border-radius: FloworkTheme.radius-control;
+                                background: FloworkTheme.desktop-bg;
+                                border-width: 1px;
+                                border-color: #ffffff18;
+                                clip: true;
+
+                                ScrollView {
+                                    x: 10px;
+                                    y: 10px;
+                                    width: parent.width - 20px;
+                                    height: parent.height - 20px;
+                                    mouse-drag-pan-enabled: true;
+                                    content-height: max(self.height, snippet-txt.preferred-height + 8px);
+
+                                    snippet-txt := Text {
+                                        width: parent.width;
+                                        text: root.preview.text-snippet;
+                                        color: root.preview.preview-kind == "text" ? FloworkTheme.accent-primary-bright : FloworkTheme.text-secondary;
+                                        font-size: 11px;
+                                        wrap: word-wrap;
+                                    }
+                                }
+                            }
+
+                            // Metadata Rows (Type, Size, Modified, Symlink, Tags)
+                            VerticalLayout {
+                                spacing: 5px;
+
+                                HorizontalLayout {
+                                    spacing: 8px;
+                                    Text { width: 64px; text: "Type:"; color: FloworkTheme.text-muted; font-size: 11.5px; }
+                                    Text { horizontal-stretch: 1; text: root.preview.type-label; color: FloworkTheme.text-primary; font-size: 11.5px; overflow: elide; }
+                                }
+                                HorizontalLayout {
+                                    spacing: 8px;
+                                    Text { width: 64px; text: "Size:"; color: FloworkTheme.text-muted; font-size: 11.5px; }
+                                    Text { horizontal-stretch: 1; text: root.preview.size-display; color: FloworkTheme.text-primary; font-size: 11.5px; overflow: elide; }
+                                }
+                                HorizontalLayout {
+                                    spacing: 8px;
+                                    Text { width: 64px; text: "Modified:"; color: FloworkTheme.text-muted; font-size: 11.5px; }
+                                    Text { horizontal-stretch: 1; text: root.preview.modified-display; color: FloworkTheme.text-primary; font-size: 11.5px; overflow: elide; }
+                                }
+                                if root.preview.symlink-display != "" : HorizontalLayout {
+                                    spacing: 8px;
+                                    Text { width: 64px; text: "Symlink:"; color: FloworkTheme.accent-violet; font-size: 11.5px; }
+                                    Text { horizontal-stretch: 1; text: root.preview.symlink-display; color: FloworkTheme.text-secondary; font-size: 11px; overflow: elide; }
+                                }
+                                if root.preview.tags-display != "" : HorizontalLayout {
+                                    spacing: 8px;
+                                    Text { width: 64px; text: "Tags:"; color: FloworkTheme.text-muted; font-size: 11.5px; }
+                                    Text { horizontal-stretch: 1; text: root.preview.tags-display; color: FloworkTheme.accent-primary; font-size: 11px; overflow: elide; }
+                                }
+                            }
+
+                            // Bottom Action Row matching reference (Open in Editor, Run Preview, Share)
+                            HorizontalLayout {
+                                spacing: 6px;
+                                alignment: stretch;
+
+                                ActionModalButton {
+                                    horizontal-stretch: 1;
+                                    label: "Open in Editor";
+                                    is-enabled: root.preview.can-open-in-editor;
+                                    primary: root.preview.can-open-in-editor;
+                                    triggered => { root.open-in-editor(); }
+                                }
+                                ActionModalButton {
+                                    horizontal-stretch: 1;
+                                    label: "Run Preview";
+                                    is-enabled: root.preview.can-run-preview;
+                                    triggered => { root.run-preview(); }
+                                }
+                                ActionModalButton {
+                                    label: "Share";
+                                    is-enabled: false;
+                                }
+                            }
+
+                            // Honest status note for disabled backend actions
+                            Text {
+                                text: !root.preview.can-open-in-editor
+                                    ? ("Editor: " + root.preview.editor-reason + " • Share: portal belum tersambung")
+                                    : !root.preview.can-run-preview
+                                        ? ("Preview: " + root.preview.preview-reason + " • Share: portal belum tersambung")
+                                        : root.preview.share-reason;
+                                color: FloworkTheme.text-muted;
+                                font-size: 10px;
+                                wrap: word-wrap;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // RIGHT-CLICK & KEYBOARD CONTEXT MENU OVERLAY
+        ctx-overlay := ContextMenuOverlay {
+            x: 0px;
+            y: 0px;
+            width: parent.width;
+            height: parent.height;
+            open: root.context-menu-open;
+            anchor-x: root.context-menu-x;
+            anchor-y: root.context-menu-y;
+            items: root.context-menu-items;
+            active-index <=> root.context-menu-active-index;
+            submenu-open: root.context-submenu-open;
+            submenu-title: root.context-submenu-title;
+            submenu-items: root.context-submenu-items;
+
+            trigger-action(id) => { root.context-menu-action(id); }
+            move-active(delta) => { root.context-menu-move(delta); }
+            close-menu => {
+                root.close-context-menu();
+                fm-keys.focus();
+            }
+            close-submenu => { root.close-context-submenu(); }
+        }
+
+        // MODAL 1: DELETE PERMANENTLY CONFIRMATION (Explicitly names item(s))
+        if root.delete-confirm-open : Rectangle {
+            width: parent.width;
+            height: parent.height;
+            background: FloworkTheme.scrim-bg;
+
+            TouchArea { }
+
+            Rectangle {
+                x: (parent.width - self.width) / 2;
+                y: (parent.height - self.height) / 2;
+                width: min(440px, parent.width - 36px);
+                height: 168px;
+                border-radius: FloworkTheme.radius-md;
+                background: FloworkTheme.glass-surface-deep;
+                border-width: 1px;
+                border-color: FloworkTheme.danger-border;
+                drop-shadow-blur: 28px;
+                drop-shadow-color: FloworkTheme.glass-shadow;
+
+                VerticalLayout {
+                    padding: 18px;
+                    spacing: 12px;
+                    alignment: space-between;
+
+                    VerticalLayout {
+                        spacing: 6px;
+                        Text {
+                            text: "Delete Permanently";
+                            color: FloworkTheme.text-danger;
+                            font-size: 15px;
+                            font-weight: 600;
+                        }
+                        Text {
+                            text: "Permanently delete \"" + root.delete-target-name + "\"? This bypasses Trash and cannot be undone. Symlinks are unlinked safely without deleting their targets.";
+                            color: FloworkTheme.text-secondary;
+                            font-size: 12px;
+                            wrap: word-wrap;
+                        }
+                    }
+
+                    HorizontalLayout {
+                        alignment: end;
+                        spacing: 8px;
+                        ActionModalButton {
+                            label: "Cancel";
+                            triggered => { root.cancel-delete(); }
+                        }
+                        ActionModalButton {
+                            label: "Delete Permanently";
+                            danger: true;
+                            triggered => { root.confirm-delete(); }
+                        }
+                    }
+                }
+            }
+        }
+
+        // MODAL 2: NEW FOLDER
+        if root.new-folder-dialog-open : Rectangle {
+            width: parent.width;
+            height: parent.height;
+            background: FloworkTheme.scrim-bg;
+
+            TouchArea { }
+
+            Rectangle {
+                x: (parent.width - self.width) / 2;
+                y: (parent.height - self.height) / 2;
+                width: min(400px, parent.width - 36px);
+                height: 156px;
+                border-radius: FloworkTheme.radius-md;
+                background: FloworkTheme.glass-surface-deep;
+                border-width: 1px;
+                border-color: FloworkTheme.accent-primary-alpha-40;
+
+                VerticalLayout {
+                    padding: 18px;
+                    spacing: 12px;
+                    alignment: space-between;
+
+                    Text {
+                        text: "Create New Folder";
+                        color: FloworkTheme.text-primary;
+                        font-size: 14.5px;
+                        font-weight: 600;
+                    }
+
+                    Rectangle {
+                        height: 34px;
+                        border-radius: FloworkTheme.radius-sm;
+                        background: FloworkTheme.desktop-bg;
+                        border-width: 1px;
+                        border-color: FloworkTheme.accent-primary-alpha-40;
+
+                        TextInput {
+                            x: 10px;
+                            width: parent.width - 20px;
+                            height: parent.height;
+                            text <=> root.new-folder-name-input;
+                            color: FloworkTheme.text-primary;
+                            font-size: 13px;
+                            single-line: true;
+                            vertical-alignment: center;
+                            accepted => { root.submit-new-folder(self.text); }
+                        }
+                    }
+
+                    HorizontalLayout {
+                        alignment: end;
+                        spacing: 8px;
+                        ActionModalButton {
+                            label: "Cancel";
+                            triggered => { root.cancel-new-folder(); }
+                        }
+                        ActionModalButton {
+                            label: "Create";
+                            primary: true;
+                            triggered => { root.submit-new-folder(root.new-folder-name-input); }
+                        }
+                    }
+                }
+            }
+        }
+
+        // MODAL 3: RENAME (F2)
+        if root.rename-dialog-open : Rectangle {
+            width: parent.width;
+            height: parent.height;
+            background: FloworkTheme.scrim-bg;
+
+            TouchArea { }
+
+            Rectangle {
+                x: (parent.width - self.width) / 2;
+                y: (parent.height - self.height) / 2;
+                width: min(400px, parent.width - 36px);
+                height: 156px;
+                border-radius: FloworkTheme.radius-md;
+                background: FloworkTheme.glass-surface-deep;
+                border-width: 1px;
+                border-color: FloworkTheme.accent-primary-alpha-40;
+
+                VerticalLayout {
+                    padding: 18px;
+                    spacing: 12px;
+                    alignment: space-between;
+
+                    Text {
+                        text: "Rename Item";
+                        color: FloworkTheme.text-primary;
+                        font-size: 14.5px;
+                        font-weight: 600;
+                    }
+
+                    Rectangle {
+                        height: 34px;
+                        border-radius: FloworkTheme.radius-sm;
+                        background: FloworkTheme.desktop-bg;
+                        border-width: 1px;
+                        border-color: FloworkTheme.accent-primary-alpha-40;
+
+                        TextInput {
+                            x: 10px;
+                            width: parent.width - 20px;
+                            height: parent.height;
+                            text <=> root.rename-name-input;
+                            color: FloworkTheme.text-primary;
+                            font-size: 13px;
+                            single-line: true;
+                            vertical-alignment: center;
+                            accepted => { root.submit-rename(self.text); }
+                        }
+                    }
+
+                    HorizontalLayout {
+                        alignment: end;
+                        spacing: 8px;
+                        ActionModalButton {
+                            label: "Cancel";
+                            triggered => { root.cancel-rename(); }
+                        }
+                        ActionModalButton {
+                            label: "Rename";
+                            primary: true;
+                            triggered => { root.submit-rename(root.rename-name-input); }
+                        }
+                    }
+                }
+            }
+        }
+
+        // MODAL 4: PASTE NAME CONFLICT (Never overwrites silently)
+        if root.conflict-dialog-open : Rectangle {
+            width: parent.width;
+            height: parent.height;
+            background: FloworkTheme.scrim-bg;
+
+            TouchArea { }
+
+            Rectangle {
+                x: (parent.width - self.width) / 2;
+                y: (parent.height - self.height) / 2;
+                width: min(460px, parent.width - 36px);
+                height: 168px;
+                border-radius: FloworkTheme.radius-md;
+                background: FloworkTheme.glass-surface-deep;
+                border-width: 1px;
+                border-color: #e2a76588;
+
+                VerticalLayout {
+                    padding: 18px;
+                    spacing: 12px;
+                    alignment: space-between;
+
+                    VerticalLayout {
+                        spacing: 6px;
+                        Text {
+                            text: "Name Conflict Detected";
+                            color: FloworkTheme.accent-amber;
+                            font-size: 15px;
+                            font-weight: 600;
+                        }
+                        Text {
+                            text: "Destination already contains: " + root.conflict-summary + ". Choose how to proceed safely:";
+                            color: FloworkTheme.text-secondary;
+                            font-size: 12px;
+                            wrap: word-wrap;
+                        }
+                    }
+
+                    HorizontalLayout {
+                        alignment: end;
+                        spacing: 8px;
+                        ActionModalButton {
+                            label: "Cancel";
+                            triggered => { root.resolve-paste-conflict("cancel"); }
+                        }
+                        ActionModalButton {
+                            label: "Keep Both";
+                            primary: true;
+                            triggered => { root.resolve-paste-conflict("keep_both"); }
+                        }
+                        ActionModalButton {
+                            label: "Overwrite";
+                            danger: true;
+                            triggered => { root.resolve-paste-conflict("overwrite"); }
+                        }
+                    }
+                }
+            }
+        }
+
+        // MODAL 5: PROPERTIES
+        if root.properties-dialog-open : Rectangle {
+            width: parent.width;
+            height: parent.height;
+            background: FloworkTheme.scrim-bg;
+
+            TouchArea { }
+
+            Rectangle {
+                x: (parent.width - self.width) / 2;
+                y: (parent.height - self.height) / 2;
+                width: min(460px, parent.width - 36px);
+                height: 238px;
+                border-radius: FloworkTheme.radius-md;
+                background: FloworkTheme.glass-surface-deep;
+                border-width: 1px;
+                border-color: FloworkTheme.accent-primary-alpha-40;
+
+                VerticalLayout {
+                    padding: 18px;
+                    spacing: 10px;
+                    alignment: space-between;
+
+                    VerticalLayout {
+                        spacing: 8px;
+                        Text {
+                            text: "Properties — " + root.preview.title;
+                            color: FloworkTheme.text-primary;
+                            font-size: 14.5px;
+                            font-weight: 600;
+                            overflow: elide;
+                        }
+                        Text { text: "Path: " + root.preview.path-display; color: FloworkTheme.accent-primary; font-size: 11.5px; wrap: word-wrap; }
+                        Text { text: "Type: " + root.preview.type-label; color: FloworkTheme.text-secondary; font-size: 12px; }
+                        Text { text: "Size: " + root.preview.size-display; color: FloworkTheme.text-secondary; font-size: 12px; }
+                        Text { text: "Modified: " + root.preview.modified-display; color: FloworkTheme.text-secondary; font-size: 12px; }
+                        if root.preview.symlink-display != "" : Text {
+                            text: "Symlink Target: " + root.preview.symlink-display;
+                            color: FloworkTheme.accent-violet;
+                            font-size: 11.5px;
+                            overflow: elide;
+                        }
+                    }
+
+                    HorizontalLayout {
+                        alignment: end;
+                        ActionModalButton {
+                            label: "Close";
+                            primary: true;
+                            triggered => { root.close-properties(); }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

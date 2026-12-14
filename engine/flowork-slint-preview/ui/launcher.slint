@@ -1,0 +1,409 @@
+import { FloworkTheme } from "theme.slint";
+import { SearchIcon } from "icons.slint";
+
+export struct AppEntry {
+    id: string,
+    name: string,
+    category: string,
+    description: string,
+    exec-display: string,
+    is-internal-file-browser: bool,
+}
+
+export component DesktopLauncher inherits Rectangle {
+    in property <bool> spatial-mode: false;
+    in-out property <string> search-query: "";
+    in-out property <string> active-category: "All Apps";
+    in-out property <int> selected-index: 0;
+    in-out property <bool> results-expanded: false;
+    in property <[AppEntry]> filtered-apps: [];
+    in property <string> status-message: "";
+    in property <bool> status-is-error: false;
+
+    callback query-changed(string);
+    callback category-selected(string);
+    callback launch-index(int);
+
+    public function focus-search() {
+        search-input.focus();
+    }
+
+    background: transparent;
+
+    // Soft cyan ambience; translucency and shadow work without compositor blur.
+    Rectangle {
+        x: 12px;
+        y: -4px;
+        width: parent.width * 0.44;
+        height: 44px;
+        border-radius: 22px;
+        background: FloworkTheme.accent-primary-alpha-12;
+        drop-shadow-blur: 32px;
+        drop-shadow-color: FloworkTheme.accent-primary-bright-alpha-18;
+    }
+
+    Rectangle {
+        x: parent.width * 0.56;
+        y: 26px;
+        width: parent.width * 0.42;
+        height: 40px;
+        border-radius: FloworkTheme.radius-panel;
+        background: FloworkTheme.accent-secondary-glow;
+        drop-shadow-blur: 30px;
+        drop-shadow-color: FloworkTheme.accent-secondary-glow;
+    }
+
+    VerticalLayout {
+        spacing: 14px;
+        alignment: start;
+
+        // Wide rounded search box with a restrained accent hairline.
+        search-border-frame := Rectangle {
+            height: 62px;
+            border-radius: FloworkTheme.radius-search;
+            background: root.spatial-mode ? transparent
+                : search-input.has-focus
+                    ? @linear-gradient(96deg, FloworkTheme.accent-primary-bright 0%, FloworkTheme.accent-primary 35%, #ffffff36 56%, FloworkTheme.accent-primary 100%)
+                    : @linear-gradient(96deg, FloworkTheme.accent-primary-alpha-80 0%, FloworkTheme.accent-primary-alpha-40 36%, #64778c77 58%, FloworkTheme.accent-primary-alpha-53 78%, FloworkTheme.accent-primary-alpha-80 100%);
+            drop-shadow-blur: root.spatial-mode ? 0px : (search-input.has-focus ? 28px : 18px);
+            drop-shadow-color: root.spatial-mode ? #00000000 : (search-input.has-focus ? FloworkTheme.accent-primary-glow : FloworkTheme.glass-shadow-soft);
+            drop-shadow-offset-y: root.spatial-mode ? 0px : 8px;
+            animate drop-shadow-blur { duration: 160ms; easing: ease-out; }
+
+            // Inner translucent dark-glass surface inset by 1.5px to form the gradient hairline border
+            Rectangle {
+                x: 1.5px;
+                y: 1.5px;
+                width: parent.width - 3px;
+                height: parent.height - 3px;
+                border-radius: FloworkTheme.radius-search-inner;
+                background: root.spatial-mode ? transparent : FloworkTheme.glass-surface-deep;
+                border-width: root.spatial-mode ? 0px : 1px;
+
+                // Subtle top inner glass sheen
+                if !root.spatial-mode : Rectangle {
+                    x: 12px;
+                    y: 0px;
+                    width: parent.width - 24px;
+                    height: 1px;
+                    background: @linear-gradient(90deg, FloworkTheme.accent-primary-alpha-00 0%, FloworkTheme.accent-primary-bright-alpha-33 24%, FloworkTheme.glass-highlight 55%, FloworkTheme.accent-secondary-glow 82%, FloworkTheme.accent-primary-alpha-00 100%);
+                }
+
+                TouchArea {
+                    mouse-cursor: text;
+                    clicked => { search-input.focus(); }
+                }
+
+                HorizontalLayout {
+                    padding-left: root.spatial-mode ? root.width * 0.232 : 20px;
+                    padding-right: root.spatial-mode ? root.width * 0.105 : 16px;
+                    spacing: 14px;
+                    alignment: stretch;
+
+                    // The spatial artwork already contains this icon and label.
+                    if !root.spatial-mode : Rectangle {
+                        width: 24px;
+                        height: 59px;
+                        background: transparent;
+                        SearchIcon {
+                            x: 1px;
+                            y: (parent.height - self.height) / 2;
+                            icon-color: search-input.has-focus ? FloworkTheme.accent-primary-bright : FloworkTheme.accent-primary;
+                        }
+                    }
+
+                    // Input field + placeholder text
+                    Rectangle {
+                        horizontal-stretch: 1;
+                        background: transparent;
+
+                        if root.search-query == "" : Text {
+                            x: 0px;
+                            y: 0px;
+                            width: parent.width;
+                            height: parent.height;
+                            text: "Search apps, files, components, commands...";
+                            color: FloworkTheme.text-muted;
+                            font-size: 18px;
+                            font-weight: 400;
+                            vertical-alignment: center;
+                            overflow: elide;
+                        }
+
+                        search-input := TextInput {
+                            x: 0px;
+                            y: 0px;
+                            width: parent.width;
+                            height: parent.height;
+                            text <=> root.search-query;
+                            color: FloworkTheme.text-primary;
+                            font-size: 18px;
+                            font-weight: 400;
+                            single-line: true;
+                            vertical-alignment: center;
+                            selection-background-color: FloworkTheme.accent-primary-alpha-27;
+                            selection-foreground-color: #ffffff;
+
+                            edited => {
+                                root.results-expanded = true;
+                                root.query-changed(self.text);
+                            }
+
+                            accepted => {
+                                root.launch-index(root.selected-index);
+                            }
+                        }
+                    }
+
+                    // Subtle shortcut badge on the right (matching reference keycap proportions)
+                    if !root.spatial-mode : Rectangle {
+                        width: 58px;
+                        height: 59px;
+                        background: transparent;
+
+                        Rectangle {
+                            x: 0px;
+                            y: (parent.height - 26px) / 2;
+                            width: 58px;
+                            height: 26px;
+                            border-radius: FloworkTheme.radius-sm;
+                            background: #ffffff10;
+                            border-width: 1px;
+                            border-color: #ffffff1c;
+
+                            Text {
+                                width: parent.width;
+                                height: parent.height;
+                                text: "Ctrl K";
+                                color: FloworkTheme.text-muted;
+                                font-size: 11.5px;
+                                font-weight: 500;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Category strip directly below the search bar matching the reference's understated bracketed style
+        HorizontalLayout {
+            alignment: center;
+            spacing: 10px;
+
+            for cat in ["All Apps", "System", "Tools", "Developer", "Creative"] : FocusScope {
+                height: 28px;
+                width: cat-label.preferred-width + 22px;
+
+                key-pressed(event) => {
+                    if (event.text == Key.Return || event.text == " ") {
+                        root.results-expanded = true;
+                        root.category-selected(cat);
+                        return accept;
+                    }
+                    return reject;
+                }
+
+                Rectangle {
+                    width: parent.width;
+                    height: 28px;
+                    border-radius: FloworkTheme.radius-sm;
+                    background: root.active-category == cat ? FloworkTheme.glass-surface-selected
+                        : cat-ta.has-hover ? FloworkTheme.glass-surface-hover
+                        : transparent;
+                    border-width: parent.has-focus ? 1px : (root.active-category == cat ? 1px : 0px);
+                    border-color: parent.has-focus ? FloworkTheme.accent-primary : FloworkTheme.accent-primary-alpha-27;
+                    animate background { duration: 120ms; easing: ease-out; }
+
+                    cat-label := Text {
+                        x: (parent.width - self.preferred-width) / 2;
+                        y: (parent.height - self.preferred-height) / 2;
+                        text: "[ " + cat + " ]";
+                        color: root.active-category == cat ? FloworkTheme.text-primary
+                            : cat-ta.has-hover ? FloworkTheme.text-primary
+                            : FloworkTheme.text-muted;
+                        font-size: 12.5px;
+                        font-weight: root.active-category == cat ? 600 : 400;
+                        animate color { duration: 120ms; easing: ease-out; }
+                    }
+
+                    cat-ta := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => {
+                            root.results-expanded = true;
+                            root.category-selected(cat);
+                            search-input.focus();
+                        }
+                    }
+                }
+            }
+        }
+
+        // Launch feedback / error banner (shown only when non-empty)
+        if root.status-message != "" : Rectangle {
+            height: 34px;
+            border-radius: FloworkTheme.radius-sm;
+            background: root.status-is-error ? FloworkTheme.danger-bg : FloworkTheme.glass-surface;
+            border-width: 1px;
+            border-color: root.status-is-error ? FloworkTheme.danger-border : FloworkTheme.accent-primary-alpha-33;
+
+            Text {
+                x: 14px;
+                width: parent.width - 28px;
+                height: parent.height;
+                text: root.status-message;
+                color: root.status-is-error ? FloworkTheme.text-danger : FloworkTheme.accent-primary-bright;
+                font-size: 12.5px;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+        }
+
+        // Filtered application results panel (appears cleanly when searching, picking a category, or arrow-navigating)
+        if root.results-expanded || root.search-query != "" || root.active-category != "All Apps" : Rectangle {
+            height: root.filtered-apps.length == 0 ? 74px : min(286px, root.filtered-apps.length * 52px + 38px);
+            border-radius: FloworkTheme.radius-panel;
+            background: @linear-gradient(180deg, FloworkTheme.glass-surface 0%, FloworkTheme.desktop-bg 100%);
+            border-width: 1px;
+            border-color: @linear-gradient(120deg, FloworkTheme.accent-primary-alpha-33 0%, #ffffff18 52%, FloworkTheme.accent-secondary-alpha-25 100%);
+            drop-shadow-blur: 24px;
+            drop-shadow-color: FloworkTheme.glass-shadow-soft;
+            drop-shadow-offset-y: 10px;
+            clip: true;
+
+            VerticalLayout {
+                padding: 8px;
+                spacing: 4px;
+
+                if root.filtered-apps.length == 0 : Text {
+                    height: 54px;
+                    text: "No matching applications in \"" + root.active-category + "\".";
+                    color: FloworkTheme.text-secondary;
+                    font-size: 13.5px;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+
+                if root.filtered-apps.length > 0 : Flickable {
+                    vertical-stretch: 1;
+                    content-height: root.filtered-apps.length * 52px;
+
+                    VerticalLayout {
+                        spacing: 4px;
+
+                        for app[idx] in root.filtered-apps : Rectangle {
+                            height: 48px;
+                            border-radius: FloworkTheme.radius-chip;
+                            background: idx == root.selected-index ? FloworkTheme.glass-surface-selected
+                                : row-ta.has-hover ? FloworkTheme.glass-surface-hover
+                                : transparent;
+                            border-width: idx == root.selected-index ? 1px : 0px;
+                            border-color: FloworkTheme.accent-primary-alpha-40;
+                            animate background { duration: 100ms; easing: ease-out; }
+
+                            HorizontalLayout {
+                                padding-left: 14px;
+                                padding-right: 14px;
+                                spacing: 12px;
+                                alignment: space-between;
+
+                                VerticalLayout {
+                                    alignment: center;
+                                    spacing: 2px;
+                                    horizontal-stretch: 1;
+
+                                    Text {
+                                        text: app.name;
+                                        color: idx == root.selected-index ? #ffffff : FloworkTheme.text-primary;
+                                        font-size: 14px;
+                                        font-weight: idx == root.selected-index ? 600 : 500;
+                                        overflow: elide;
+                                    }
+
+                                    Text {
+                                        text: app.description;
+                                        color: FloworkTheme.text-secondary;
+                                        font-size: 11.5px;
+                                        overflow: elide;
+                                    }
+                                }
+
+                                HorizontalLayout {
+                                    spacing: 10px;
+                                    alignment: end;
+
+                                    Text {
+                                        text: app.category;
+                                        color: idx == root.selected-index ? FloworkTheme.accent-primary : FloworkTheme.text-muted;
+                                        font-size: 11.5px;
+                                        vertical-alignment: center;
+                                    }
+
+                                    if idx == root.selected-index : Rectangle {
+                                        y: (parent.height - 22px) / 2;
+                                        width: 46px;
+                                        height: 22px;
+                                        border-radius: FloworkTheme.radius-sm;
+                                        background: FloworkTheme.accent-primary-alpha-14;
+                                        border-width: 1px;
+                                        border-color: FloworkTheme.accent-primary-alpha-33;
+
+                                        Text {
+                                            width: parent.width;
+                                            height: parent.height;
+                                            text: "Enter";
+                                            color: FloworkTheme.accent-primary-bright;
+                                            font-size: 10.5px;
+                                            font-weight: 600;
+                                            horizontal-alignment: center;
+                                            vertical-alignment: center;
+                                        }
+                                    }
+                                }
+                            }
+
+                            row-ta := TouchArea {
+                                width: 100%;
+                                height: 100%;
+                                mouse-cursor: pointer;
+                                pointer-event(event) => {
+                                    if (event.button == PointerEventButton.left && event.kind == PointerEventKind.down) {
+                                        root.selected-index = idx;
+                                        root.launch-index(idx);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Footer keyboard hints
+                if root.filtered-apps.length > 0 : Rectangle {
+                    height: 22px;
+                    background: transparent;
+
+                    HorizontalLayout {
+                        padding-left: 8px;
+                        padding-right: 8px;
+                        alignment: space-between;
+
+                        Text {
+                            text: "↑/↓ Select   •   Enter Launch   •   Esc Clear Search";
+                            color: FloworkTheme.text-muted;
+                            font-size: 11px;
+                            vertical-alignment: center;
+                        }
+
+                        Text {
+                            text: root.filtered-apps.length + " results";
+                            color: FloworkTheme.text-muted;
+                            font-size: 11px;
+                            vertical-alignment: center;
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

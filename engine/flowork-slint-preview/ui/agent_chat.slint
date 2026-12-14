@@ -1,0 +1,847 @@
+import { FloworkTheme } from "theme.slint";
+import {
+    AgentNodeIcon, BoltIcon, FlowGraphIcon, AgentBotIcon, GearIcon, SearchIcon
+} from "icons.slint";
+
+export struct AgentSessionItem {
+    id: string,
+    title: string,
+    updated-display: string,
+    active: bool,
+}
+
+export struct AgentMessageItem {
+    id: string,
+    is-user: bool,
+    body: string,
+    checklist-text: string,
+    activity-text: string,
+    code-lang: string,
+    code-snippet: string,
+    attachment-label: string,
+    timestamp-display: string,
+}
+
+export struct AgentFlowEntry {
+    id: string,
+    title: string,
+    description: string,
+    prompt: string,
+}
+
+export struct AgentProfileEntry {
+    id: string,
+    name: string,
+    status: string,
+    detail: string,
+    active: bool,
+    available: bool,
+}
+
+export struct AgentToolEntry {
+    name: string,
+    status: string,
+    available: bool,
+}
+
+component RouterTabButton inherits Rectangle {
+    in property <string> label;
+    in property <string> icon;
+    in property <bool> active: false;
+    callback triggered();
+
+    height: 26px;
+    horizontal-stretch: 1;
+    border-radius: FloworkTheme.radius-sm;
+    background: root.active ? FloworkTheme.glass-surface-selected : (ta.has-hover ? FloworkTheme.glass-surface-hover : transparent);
+    border-width: root.active ? 1px : 0px;
+    border-color: FloworkTheme.accent-primary-alpha-33;
+
+    HorizontalLayout {
+        padding-left: 4px;
+        padding-right: 4px;
+        spacing: 4px;
+        alignment: center;
+
+        Rectangle {
+            width: 13px;
+            height: 26px;
+            background: transparent;
+
+            if root.icon == "chats" : BoltIcon {
+                y: (parent.height - self.height) / 2;
+                icon-color: root.active ? FloworkTheme.accent-primary-bright : FloworkTheme.text-secondary;
+            }
+            if root.icon == "flows" : FlowGraphIcon {
+                y: (parent.height - self.height) / 2;
+                icon-color: root.active ? FloworkTheme.accent-primary-bright : FloworkTheme.text-secondary;
+            }
+            if root.icon == "agents" : AgentBotIcon {
+                y: (parent.height - self.height) / 2;
+                icon-color: root.active ? FloworkTheme.accent-primary-bright : FloworkTheme.text-secondary;
+            }
+            if root.icon == "tools" : GearIcon {
+                width: 13px;
+                height: 13px;
+                y: (parent.height - self.height) / 2;
+                icon-color: root.active ? FloworkTheme.accent-primary-bright : FloworkTheme.text-secondary;
+            }
+        }
+
+        Text {
+            text: root.label;
+            color: root.active ? FloworkTheme.accent-primary-bright : FloworkTheme.text-secondary;
+            font-size: 11px;
+            font-weight: root.active ? 600 : 400;
+            vertical-alignment: center;
+        }
+    }
+
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.triggered(); }
+    }
+}
+
+export component DesktopAgentChatPanel inherits Rectangle {
+    in property <string> active-session-title: "New workspace session";
+    in property <string> workspace-label: "";
+    in property <string> router-tab: "chats";
+    in-out property <string> history-query: "";
+    in property <string> notice-message: "";
+
+    in property <[AgentSessionItem]> sessions: [];
+    in property <[AgentMessageItem]> messages: [];
+    in property <[AgentFlowEntry]> flows: [];
+    in property <[AgentProfileEntry]> agent-profiles: [];
+    in property <[AgentToolEntry]> tool-statuses: [];
+
+    callback select-router-tab(string);
+    callback new-chat();
+    callback select-session(string);
+    callback delete-session(string);
+    callback history-search-changed(string);
+    callback run-flow-prompt(string);
+    callback copy-code-snippet(string);
+    callback close-chat();
+
+    property <bool> show-sidebar: root.width >= 740px;
+    property <length> sidebar-width: root.width >= 1040px ? 256px : 224px;
+
+    border-radius: FloworkTheme.radius-md;
+    background: @linear-gradient(180deg, FloworkTheme.accent-primary-alpha-40 0%, #ffffff22 35%, FloworkTheme.accent-primary-alpha-20 100%);
+    drop-shadow-blur: 32px;
+    drop-shadow-color: FloworkTheme.glass-shadow;
+    drop-shadow-offset-y: 12px;
+
+    // Inner dark glass container
+    Rectangle {
+        x: 1px;
+        y: 1px;
+        width: parent.width - 2px;
+        height: parent.height - 2px;
+        border-radius: FloworkTheme.radius-md;
+        background: @linear-gradient(180deg, FloworkTheme.glass-surface 0%, FloworkTheme.glass-surface-deep 55%, FloworkTheme.desktop-bg 100%);
+        clip: true;
+
+        HorizontalLayout {
+            spacing: 0px;
+
+            // LEFT SIDEBAR: ROUTER + NEW CHAT + CHAT HISTORY
+            if root.show-sidebar : Rectangle {
+                width: root.sidebar-width;
+                background: FloworkTheme.glass-surface;
+
+                Rectangle {
+                    x: parent.width - 1px;
+                    y: 0px;
+                    width: 1px;
+                    height: parent.height;
+                    background: #ffffff14;
+                }
+
+                VerticalLayout {
+                    padding: 14px;
+                    spacing: 12px;
+
+                    // ROUTER header + 4 tabs
+                    VerticalLayout {
+                        spacing: 7px;
+
+                        Text {
+                            text: "ROUTER";
+                            color: FloworkTheme.text-muted;
+                            font-size: 10.5px;
+                            font-weight: 600;
+                            letter-spacing: 0.9px;
+                        }
+
+                        HorizontalLayout {
+                            spacing: 3px;
+                            RouterTabButton {
+                                label: "Chats";
+                                icon: "chats";
+                                active: root.router-tab == "chats";
+                                triggered => { root.select-router-tab("chats"); }
+                            }
+                            RouterTabButton {
+                                label: "Flows";
+                                icon: "flows";
+                                active: root.router-tab == "flows";
+                                triggered => { root.select-router-tab("flows"); }
+                            }
+                            RouterTabButton {
+                                label: "Agents";
+                                icon: "agents";
+                                active: root.router-tab == "agents";
+                                triggered => { root.select-router-tab("agents"); }
+                            }
+                            RouterTabButton {
+                                label: "Tools";
+                                icon: "tools";
+                                active: root.router-tab == "tools";
+                                triggered => { root.select-router-tab("tools"); }
+                            }
+                        }
+                    }
+
+                    // Prominent accent-outlined "+ New Chat" Button
+                    Rectangle {
+                        height: 36px;
+                        border-radius: FloworkTheme.radius-chip;
+                        background: new-chat-ta.has-hover
+                            ? @linear-gradient(180deg, FloworkTheme.glass-surface-selected 0%, FloworkTheme.glass-surface-hover 100%)
+                            : @linear-gradient(180deg, FloworkTheme.glass-surface-selected 0%, FloworkTheme.glass-surface-deep 100%);
+                        border-width: 1.2px;
+                        border-color: FloworkTheme.accent-primary;
+                        drop-shadow-blur: 14px;
+                        drop-shadow-color: FloworkTheme.accent-primary-alpha-17;
+                        animate background { duration: 110ms; easing: ease-out; }
+
+                        Text {
+                            width: parent.width;
+                            height: parent.height;
+                            text: "+ New Chat";
+                            color: FloworkTheme.text-primary;
+                            font-size: 12.5px;
+                            font-weight: 600;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                        }
+
+                        new-chat-ta := TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => { root.new-chat(); }
+                        }
+                    }
+
+                    // TAB 1: CHAT HISTORY
+                    if root.router-tab == "chats" : VerticalLayout {
+                        vertical-stretch: 1;
+                        spacing: 8px;
+
+                        HorizontalLayout {
+                            alignment: space-between;
+
+                            Text {
+                                text: "CHAT HISTORY";
+                                color: FloworkTheme.text-muted;
+                                font-size: 10.5px;
+                                font-weight: 600;
+                                letter-spacing: 0.9px;
+                                vertical-alignment: center;
+                            }
+
+                            SearchIcon {
+                                width: 13px;
+                                height: 13px;
+                                icon-color: FloworkTheme.text-muted;
+                            }
+                        }
+
+                        // Compact History Filter Input
+                        Rectangle {
+                            height: 28px;
+                            border-radius: FloworkTheme.radius-sm;
+                            background: FloworkTheme.desktop-bg;
+                            border-width: 1px;
+                            border-color: hist-input.has-focus ? FloworkTheme.accent-primary-alpha-47 : #ffffff16;
+
+                            if root.history-query == "" : Text {
+                                x: 8px;
+                                width: parent.width - 16px;
+                                height: parent.height;
+                                text: "Filter chat history...";
+                                color: FloworkTheme.text-muted;
+                                font-size: 11px;
+                                vertical-alignment: center;
+                            }
+
+                            hist-input := TextInput {
+                                x: 8px;
+                                width: parent.width - 16px;
+                                height: parent.height;
+                                text <=> root.history-query;
+                                color: FloworkTheme.text-primary;
+                                font-size: 11px;
+                                single-line: true;
+                                vertical-alignment: center;
+                                edited => { root.history-search-changed(self.text); }
+                            }
+                        }
+
+                        Flickable {
+                            vertical-stretch: 1;
+                            content-height: max(self.height, root.sessions.length * 36px + 8px);
+
+                            VerticalLayout {
+                                spacing: 3px;
+
+                                for sess in root.sessions : Rectangle {
+                                    height: 32px;
+                                    border-radius: FloworkTheme.radius-sm;
+                                    background: sess.active ? FloworkTheme.glass-surface-selected
+                                        : sess-ta.has-hover ? FloworkTheme.glass-surface-hover
+                                        : transparent;
+                                    border-width: sess.active ? 1px : 0px;
+                                    border-color: FloworkTheme.accent-primary-alpha-33;
+
+                                    HorizontalLayout {
+                                        padding-left: 8px;
+                                        padding-right: 6px;
+                                        spacing: 7px;
+
+                                        // Radio indicator dot matching reference
+                                        Rectangle {
+                                            y: (parent.height - 8px) / 2;
+                                            width: 8px;
+                                            height: 8px;
+                                            border-radius: FloworkTheme.radius-xs;
+                                            background: sess.active ? FloworkTheme.accent-primary-bright : transparent;
+                                            border-width: sess.active ? 0px : 1.2px;
+                                            border-color: FloworkTheme.text-muted;
+                                        }
+
+                                        Text {
+                                            horizontal-stretch: 1;
+                                            text: sess.title;
+                                            color: sess.active ? FloworkTheme.text-primary : FloworkTheme.text-secondary;
+                                            font-size: 11.5px;
+                                            font-weight: sess.active ? 600 : 400;
+                                            vertical-alignment: center;
+                                            overflow: elide;
+                                        }
+
+                                        Text {
+                                            text: sess.updated-display;
+                                            color: FloworkTheme.text-muted;
+                                            font-size: 10px;
+                                            vertical-alignment: center;
+                                        }
+
+                                        if sess-ta.has-hover : Rectangle {
+                                            y: (parent.height - 18px) / 2;
+                                            width: 18px;
+                                            height: 18px;
+                                            border-radius: FloworkTheme.radius-xs;
+                                            background: sess-ta.has-hover ? #5c1e2bd9 : transparent;
+
+                                            Text {
+                                                width: parent.width;
+                                                height: parent.height;
+                                                text: "×";
+                                                color: sess-ta.has-hover ? FloworkTheme.text-danger : FloworkTheme.text-muted;
+                                                font-size: 11px;
+                                                horizontal-alignment: center;
+                                                vertical-alignment: center;
+                                            }
+
+                                            del-ta := TouchArea {
+                                                mouse-cursor: pointer;
+                                                clicked => { root.delete-session(sess.id); }
+                                            }
+                                        }
+                                    }
+
+                                    sess-ta := TouchArea {
+                                        x: 0px;
+                                        y: 0px;
+                                        width: parent.width - 24px;
+                                        height: parent.height;
+                                        mouse-cursor: pointer;
+                                        clicked => { root.select-session(sess.id); }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // TAB 2: FLOWS (Real local workspace workflows)
+                    if root.router-tab == "flows" : VerticalLayout {
+                        vertical-stretch: 1;
+                        spacing: 8px;
+
+                        Text {
+                            text: "LOCAL FLOWS";
+                            color: FloworkTheme.text-muted;
+                            font-size: 10.5px;
+                            font-weight: 600;
+                            letter-spacing: 0.9px;
+                        }
+
+                        Flickable {
+                            vertical-stretch: 1;
+                            content-height: max(self.height, root.flows.length * 64px + 24px);
+
+                            VerticalLayout {
+                                spacing: 6px;
+                                for flow in root.flows : Rectangle {
+                                    height: 58px;
+                                    border-radius: FloworkTheme.radius-chip;
+                                    background: flow-ta.has-hover ? FloworkTheme.glass-surface-hover : FloworkTheme.glass-surface;
+                                    border-width: 1px;
+                                    border-color: flow-ta.has-hover ? FloworkTheme.accent-primary-alpha-40 : #ffffff16;
+
+                                    VerticalLayout {
+                                        padding: 8px;
+                                        spacing: 3px;
+                                        Text {
+                                            text: flow.title;
+                                            color: FloworkTheme.text-primary;
+                                            font-size: 11.5px;
+                                            font-weight: 600;
+                                            overflow: elide;
+                                        }
+                                        Text {
+                                            text: flow.description;
+                                            color: FloworkTheme.text-muted;
+                                            font-size: 10px;
+                                            wrap: word-wrap;
+                                        }
+                                    }
+
+                                    flow-ta := TouchArea {
+                                        mouse-cursor: pointer;
+                                        clicked => { root.run-flow-prompt(flow.prompt); }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // TAB 3: AGENTS (Honest active local agent + unwired remote slots)
+                    if root.router-tab == "agents" : VerticalLayout {
+                        vertical-stretch: 1;
+                        spacing: 8px;
+
+                        Text {
+                            text: "AGENT PROFILES";
+                            color: FloworkTheme.text-muted;
+                            font-size: 10.5px;
+                            font-weight: 600;
+                            letter-spacing: 0.9px;
+                        }
+
+                        Flickable {
+                            vertical-stretch: 1;
+                            content-height: max(self.height, root.agent-profiles.length * 76px + 12px);
+
+                            VerticalLayout {
+                                spacing: 6px;
+                                for prof in root.agent-profiles : Rectangle {
+                                    height: 70px;
+                                    border-radius: FloworkTheme.radius-chip;
+                                    opacity: prof.available ? 1.0 : 0.58;
+                                    background: prof.active ? FloworkTheme.glass-surface-selected : FloworkTheme.glass-surface;
+                                    border-width: 1px;
+                                    border-color: prof.active ? FloworkTheme.accent-primary-alpha-47 : #ffffff14;
+
+                                    VerticalLayout {
+                                        padding: 8px;
+                                        spacing: 3px;
+                                        HorizontalLayout {
+                                            alignment: space-between;
+                                            Text {
+                                                text: prof.name;
+                                                color: FloworkTheme.text-primary;
+                                                font-size: 11.5px;
+                                                font-weight: 600;
+                                                overflow: elide;
+                                            }
+                                            Text {
+                                                text: prof.status;
+                                                color: prof.active ? FloworkTheme.accent-primary-bright : FloworkTheme.accent-amber;
+                                                font-size: 9.5px;
+                                                font-weight: 600;
+                                            }
+                                        }
+                                        Text {
+                                            text: prof.detail;
+                                            color: FloworkTheme.text-muted;
+                                            font-size: 10px;
+                                            wrap: word-wrap;
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // TAB 4: TOOLS (Real PATH tool detection from Rust)
+                    if root.router-tab == "tools" : VerticalLayout {
+                        vertical-stretch: 1;
+                        spacing: 8px;
+
+                        Text {
+                            text: "DETECTED LOCAL TOOLS";
+                            color: FloworkTheme.text-muted;
+                            font-size: 10.5px;
+                            font-weight: 600;
+                            letter-spacing: 0.9px;
+                        }
+
+                        Flickable {
+                            vertical-stretch: 1;
+                            content-height: max(self.height, root.tool-statuses.length * 46px + 12px);
+
+                            VerticalLayout {
+                                spacing: 5px;
+                                for tool in root.tool-statuses : Rectangle {
+                                    height: 40px;
+                                    border-radius: FloworkTheme.radius-sm;
+                                    background: FloworkTheme.glass-surface;
+                                    border-width: 1px;
+                                    border-color: tool.available ? FloworkTheme.accent-primary-alpha-20 : #ffffff10;
+
+                                    VerticalLayout {
+                                        padding-left: 8px;
+                                        padding-right: 8px;
+                                        alignment: center;
+                                        spacing: 2px;
+
+                                        Text {
+                                            text: tool.name;
+                                            color: FloworkTheme.text-primary;
+                                            font-size: 11px;
+                                            font-weight: 500;
+                                            overflow: elide;
+                                        }
+                                        Text {
+                                            text: tool.status;
+                                            color: tool.available ? FloworkTheme.accent-primary : FloworkTheme.text-muted;
+                                            font-size: 9.5px;
+                                            overflow: elide;
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // RIGHT MAIN CONVERSATION PANEL
+            VerticalLayout {
+                horizontal-stretch: 1;
+                spacing: 0px;
+
+                // Header Bar matching reference: DESKTOP AGENT // Session: <title>
+                Rectangle {
+                    height: 58px;
+                    background: FloworkTheme.glass-surface;
+
+                    Rectangle {
+                        x: 0px;
+                        y: parent.height - 1px;
+                        width: parent.width;
+                        height: 1px;
+                        background: #ffffff14;
+                    }
+
+                    HorizontalLayout {
+                        padding-left: 16px;
+                        padding-right: 14px;
+                        spacing: 12px;
+                        alignment: space-between;
+
+                        HorizontalLayout {
+                            spacing: 10px;
+                            horizontal-stretch: 1;
+
+                            Rectangle {
+                                width: 24px;
+                                height: 58px;
+                                background: transparent;
+                                AgentNodeIcon {
+                                    width: 24px;
+                                    height: 24px;
+                                    y: (parent.height - self.height) / 2;
+                                    icon-color: FloworkTheme.accent-primary-bright;
+                                }
+                            }
+
+                            VerticalLayout {
+                                alignment: center;
+                                spacing: 2px;
+                                horizontal-stretch: 1;
+
+                                Text {
+                                    text: "DESKTOP AGENT // Session: " + root.active-session-title;
+                                    color: FloworkTheme.text-primary;
+                                    font-size: 13.5px;
+                                    font-weight: 600;
+                                    overflow: elide;
+                                }
+
+                                Text {
+                                    text: "LOCAL MODE  •  Connected to " + root.workspace-label + "  •  Remote LLM unwired";
+                                    color: FloworkTheme.text-muted;
+                                    font-size: 11px;
+                                    overflow: elide;
+                                }
+                            }
+                        }
+
+                        // Collapse to dock button
+                        Rectangle {
+                            y: (parent.height - 28px) / 2;
+                            width: 28px;
+                            height: 28px;
+                            border-radius: FloworkTheme.radius-sm;
+                            background: close-ta.has-hover ? FloworkTheme.glass-surface-selected : FloworkTheme.glass-surface-deep;
+                            border-width: 1px;
+                            border-color: #ffffff1f;
+
+                            Text {
+                                width: parent.width;
+                                height: parent.height;
+                                text: "▾";
+                                color: FloworkTheme.text-secondary;
+                                font-size: 13px;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                            }
+
+                            close-ta := TouchArea {
+                                mouse-cursor: pointer;
+                                clicked => { root.close-chat(); }
+                            }
+                        }
+                    }
+                }
+
+                // Optional notice bar (e.g. unwired mic click or clipboard copy confirmation)
+                if root.notice-message != "" : Rectangle {
+                    height: 26px;
+                    background: FloworkTheme.glass-surface-hover;
+
+                    Rectangle {
+                        x: 0px;
+                        y: parent.height - 1px;
+                        width: parent.width;
+                        height: 1px;
+                        background: FloworkTheme.accent-primary-alpha-17;
+                    }
+
+                    Text {
+                        x: 16px;
+                        width: parent.width - 32px;
+                        height: parent.height;
+                        text: root.notice-message;
+                        color: FloworkTheme.accent-amber;
+                        font-size: 11px;
+                        vertical-alignment: center;
+                        overflow: elide;
+                    }
+                }
+
+                // Message Thread Area
+                Rectangle {
+                    vertical-stretch: 1;
+                    background: transparent;
+                    clip: true;
+
+                    if root.messages.length == 0 : VerticalLayout {
+                        alignment: center;
+                        spacing: 8px;
+                        padding: 28px;
+
+                        Text {
+                            text: "Desktop Agent Ready (Local Workspace Mode)";
+                            color: FloworkTheme.text-primary;
+                            font-size: 14px;
+                            font-weight: 600;
+                            horizontal-alignment: center;
+                        }
+
+                        Text {
+                            text: "Type a prompt in the bottom dock or click a quick-action chip below. You can also collapse this panel and send prompts directly from the desktop dock.";
+                            color: FloworkTheme.text-secondary;
+                            font-size: 12px;
+                            horizontal-alignment: center;
+                            wrap: word-wrap;
+                        }
+                    }
+
+                    if root.messages.length > 0 : Flickable {
+                        width: parent.width;
+                        height: parent.height;
+                        content-height: max(self.height, msg-stack.preferred-height + 48px);
+
+                        msg-stack := VerticalLayout {
+                            x: 0px;
+                            y: 0px;
+                            width: parent.width;
+                            padding-left: 18px;
+                            padding-right: 18px;
+                            padding-top: 14px;
+                            padding-bottom: 48px;
+                            spacing: 12px;
+
+                            for msg in root.messages : HorizontalLayout {
+                                alignment: msg.is-user ? end : start;
+
+                                // User Prompt Bubble (right-aligned)
+                                if msg.is-user : Rectangle {
+                                    max-width: min(560px, root.width * 0.62);
+                                    border-radius: FloworkTheme.radius-control;
+                                    background: FloworkTheme.glass-surface-selected;
+                                    border-width: 1px;
+                                    border-color: FloworkTheme.accent-primary-alpha-22;
+
+                                    VerticalLayout {
+                                        padding-left: 14px;
+                                        padding-right: 12px;
+                                        padding-top: 9px;
+                                        padding-bottom: 9px;
+                                        spacing: 4px;
+
+                                        if msg.attachment-label != "" : Text {
+                                            text: "Attached: " + msg.attachment-label;
+                                            color: FloworkTheme.accent-primary;
+                                            font-size: 10px;
+                                            font-weight: 600;
+                                        }
+
+                                        HorizontalLayout {
+                                            spacing: 10px;
+
+                                            Text {
+                                                text: msg.body;
+                                                color: FloworkTheme.text-primary;
+                                                font-size: 12.5px;
+                                                wrap: word-wrap;
+                                            }
+
+                                            Text {
+                                                text: msg.timestamp-display;
+                                                color: FloworkTheme.text-muted;
+                                                font-size: 10px;
+                                                vertical-alignment: bottom;
+                                            }
+                                        }
+                                    }
+                                }
+
+                                // Agent Response Card (left-aligned, checklist + code card matching reference)
+                                if !msg.is-user : Rectangle {
+                                    width: min(610px, root.width * 0.68);
+                                    border-radius: FloworkTheme.radius-control;
+                                    background: FloworkTheme.glass-surface;
+                                    border-width: 1px;
+                                    border-color: #ffffff1c;
+
+                                    VerticalLayout {
+                                        padding: 14px;
+                                        spacing: 9px;
+
+                                        HorizontalLayout {
+                                            alignment: space-between;
+                                            spacing: 10px;
+
+                                            Text {
+                                                horizontal-stretch: 1;
+                                                text: msg.body;
+                                                color: FloworkTheme.text-primary;
+                                                font-size: 12.5px;
+                                                wrap: word-wrap;
+                                            }
+
+                                            Text {
+                                                text: msg.timestamp-display;
+                                                color: FloworkTheme.text-muted;
+                                                font-size: 10px;
+                                                vertical-alignment: top;
+                                            }
+                                        }
+
+                                        if msg.checklist-text != "" : Text {
+                                            text: msg.checklist-text;
+                                            color: FloworkTheme.accent-primary-bright;
+                                            font-size: 11.5px;
+                                            wrap: word-wrap;
+                                        }
+
+                                        if msg.code-snippet != "" : Rectangle {
+                                            border-radius: FloworkTheme.radius-chip;
+                                            background: FloworkTheme.desktop-bg;
+                                            border-width: 1px;
+                                            border-color: #ffffff18;
+
+                                            VerticalLayout {
+                                                padding: 10px;
+                                                spacing: 6px;
+
+                                                HorizontalLayout {
+                                                    alignment: space-between;
+
+                                                    Text {
+                                                        text: msg.code-lang != "" ? msg.code-lang : "code";
+                                                        color: FloworkTheme.text-muted;
+                                                        font-size: 10px;
+                                                        vertical-alignment: center;
+                                                    }
+
+                                                    Rectangle {
+                                                        width: 46px;
+                                                        height: 20px;
+                                                        border-radius: FloworkTheme.radius-xs;
+                                                        background: cp-ta.has-hover ? FloworkTheme.glass-surface-selected : FloworkTheme.glass-surface-deep;
+                                                        border-width: 1px;
+                                                        border-color: #ffffff1e;
+
+                                                        Text {
+                                                            width: parent.width;
+                                                            height: parent.height;
+                                                            text: "Copy";
+                                                            color: FloworkTheme.accent-primary;
+                                                            font-size: 10px;
+                                                            horizontal-alignment: center;
+                                                            vertical-alignment: center;
+                                                        }
+
+                                                        cp-ta := TouchArea {
+                                                            mouse-cursor: pointer;
+                                                            clicked => { root.copy-code-snippet(msg.code-snippet); }
+                                                        }
+                                                    }
+                                                }
+
+                                                Text {
+                                                    text: msg.code-snippet;
+                                                    color: FloworkTheme.accent-primary-bright;
+                                                    font-size: 11px;
+                                                    wrap: word-wrap;
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

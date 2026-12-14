@@ -1,0 +1,442 @@
+import { FloworkTheme } from "theme.slint";
+import {
+    AgentNodeIcon, WaveformIcon, MicIcon, PaperclipIcon, SendArrowIcon, StartStarIcon
+} from "icons.slint";
+
+component QuickPromptChip inherits FocusScope {
+    in property <string> label;
+    in property <bool> accent: false;
+    in property <bool> active: false;
+    callback triggered();
+
+    height: 25px;
+    width: chip-content.preferred-width + 18px;
+
+    key-pressed(event) => {
+        if (event.text == Key.Return || event.text == " ") {
+            root.triggered();
+            return accept;
+        }
+        return reject;
+    }
+
+    Rectangle {
+        width: parent.width;
+        height: parent.height;
+        border-radius: FloworkTheme.radius-sm;
+        background: root.active ? FloworkTheme.glass-surface-selected
+            : ta.has-hover ? FloworkTheme.glass-surface-hover
+            : FloworkTheme.glass-surface-deep;
+        border-width: 1px;
+        border-color: parent.has-focus ? FloworkTheme.accent-primary-bright
+            : (root.active || root.accent) ? FloworkTheme.accent-primary-alpha-47
+            : ta.has-hover ? #ffffff36
+            : #ffffff1d;
+        animate background { duration: 110ms; easing: ease-out; }
+
+        chip-content := HorizontalLayout {
+            x: 9px;
+            spacing: 5px;
+            alignment: center;
+
+            if root.accent : Text {
+                text: "[";
+                color: FloworkTheme.text-primary;
+                font-size: 11px;
+                vertical-alignment: center;
+            }
+
+            if root.accent : Rectangle {
+                width: 11px;
+                height: 25px;
+                background: transparent;
+                StartStarIcon {
+                    width: 11px;
+                    height: 11px;
+                    y: (parent.height - self.height) / 2;
+                    icon-color: FloworkTheme.accent-primary-bright;
+                }
+            }
+
+            Text {
+                text: root.accent ? (root.label + " ]") : root.label;
+                color: (root.active || root.accent) ? FloworkTheme.text-primary : FloworkTheme.text-secondary;
+                font-size: 11px;
+                font-weight: root.active ? 600 : 400;
+                vertical-alignment: center;
+            }
+        }
+
+        ta := TouchArea {
+            mouse-cursor: pointer;
+            clicked => { root.triggered(); }
+        }
+    }
+}
+
+export component AgentPromptDock inherits Rectangle {
+    in property <bool> chat-open: false;
+    in-out property <string> prompt-text: "";
+    in property <string> attached-label: "";
+    in property <bool> has-attachment: false;
+
+    callback toggle-chat();
+    callback submit-prompt(string);
+    callback run-quick-prompt(string);
+    callback toggle-attach-context();
+    callback clear-attachment();
+    callback mic-clicked();
+
+    public function focus-prompt() {
+        prompt-input.focus();
+    }
+
+    height: 126px;
+    background: transparent;
+
+    // Row 1: Floating Quick-Action Prompt Chips perched cleanly above the curved dock arch
+    HorizontalLayout {
+        x: 0px;
+        y: 2px;
+        width: parent.width;
+        height: 28px;
+        spacing: 8px;
+        alignment: center;
+
+        QuickPromptChip {
+            label: root.chat-open ? "Close Chat" : "Ask Agent";
+            accent: true;
+            active: root.chat-open;
+            triggered => { root.toggle-chat(); }
+        }
+
+        if root.width >= 560px : QuickPromptChip {
+            label: "[ \"Summarize active project\" ]";
+            triggered => { root.run-quick-prompt("Summarize active project"); }
+        }
+
+        if root.width >= 780px : QuickPromptChip {
+            label: "[ \"Optimize system resources\" ]";
+            triggered => { root.run-quick-prompt("Optimize system resources"); }
+        }
+
+        if root.width >= 980px : QuickPromptChip {
+            label: "[ \"Generate UI boilerplate\" ]";
+            triggered => { root.run-quick-prompt("Generate UI boilerplate"); }
+        }
+    }
+
+    // Optional attached file/folder badge right above input bar
+    if root.has-attachment && root.attached-label != "" : Rectangle {
+        x: (parent.width - self.width) / 2;
+        y: 31px;
+        height: 20px;
+        width: att-row.preferred-width + 14px;
+        border-radius: FloworkTheme.radius-sm;
+        background: FloworkTheme.glass-surface-selected;
+        border-width: 1px;
+        border-color: FloworkTheme.accent-primary-alpha-40;
+
+        att-row := HorizontalLayout {
+            x: 7px;
+            spacing: 6px;
+            alignment: center;
+
+            Text {
+                text: "Context: " + root.attached-label;
+                color: FloworkTheme.accent-primary-bright;
+                font-size: 10px;
+                vertical-alignment: center;
+            }
+
+            Rectangle {
+                width: 14px;
+                height: 20px;
+                background: transparent;
+                Text {
+                    text: "×";
+                    color: FloworkTheme.text-secondary;
+                    font-size: 11px;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+                TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { root.clear-attachment(); }
+                }
+            }
+        }
+    }
+
+    // Curved luminous dock silhouette in the shared lime palette
+    Rectangle {
+        x: 0px;
+        y: 32px;
+        width: parent.width;
+        height: parent.height - 32px;
+        background: transparent;
+
+        // Filled dark glass arch backing
+        Path {
+            x: 0px;
+            y: 0px;
+            width: parent.width;
+            height: parent.height;
+            viewbox-x: 0;
+            viewbox-y: 0;
+            viewbox-width: 1200;
+            viewbox-height: 94;
+            fill: @linear-gradient(180deg, FloworkTheme.glass-surface 0%, FloworkTheme.glass-surface-deep 55%, FloworkTheme.desktop-bg 100%);
+            stroke: transparent;
+            commands: "M 0 94 C 65 94 105 14 195 14 C 310 14 430 28 600 28 C 770 28 890 14 1005 14 C 1095 14 1135 94 1200 94 L 1200 94 L 0 94 Z";
+        }
+
+        // Soft outer luminous halo along the arch curve
+        Path {
+            x: 0px;
+            y: 0px;
+            width: parent.width;
+            height: parent.height;
+            viewbox-x: 0;
+            viewbox-y: 0;
+            viewbox-width: 1200;
+            viewbox-height: 94;
+            fill: transparent;
+            stroke: @linear-gradient(90deg, FloworkTheme.accent-primary-alpha-00 0%, FloworkTheme.accent-primary-alpha-27 16%, FloworkTheme.accent-primary-bright-alpha-18 38%, #ffffff16 54%, FloworkTheme.accent-secondary-alpha-25 82%, FloworkTheme.accent-secondary-alpha-00 100%);
+            stroke-width: 5px;
+            commands: "M 10 92 C 72 90 112 14 198 14 C 312 14 430 28 600 28 C 770 28 888 14 1002 14 C 1088 14 1128 90 1190 92";
+        }
+
+        // Crisp lime hairline border along the arch curve
+        Path {
+            x: 0px;
+            y: 0px;
+            width: parent.width;
+            height: parent.height;
+            viewbox-x: 0;
+            viewbox-y: 0;
+            viewbox-width: 1200;
+            viewbox-height: 94;
+            fill: transparent;
+            stroke: @linear-gradient(90deg, FloworkTheme.accent-primary-alpha-00 0%, FloworkTheme.accent-primary-bright-alpha-91 16%, FloworkTheme.accent-primary-bright-alpha-67 36%, #ffffff42 54%, FloworkTheme.accent-secondary-alpha-88 82%, FloworkTheme.accent-secondary-alpha-00 100%);
+            stroke-width: 1.7px;
+            commands: "M 10 92 C 72 90 112 14 198 14 C 312 14 430 28 600 28 C 770 28 888 14 1002 14 C 1088 14 1128 90 1190 92";
+        }
+
+        // Dock Interactive Row: [ AGENT + waveform ]  [ Glowing input + Mic/Attach/Hint ]  [ Send ]
+        HorizontalLayout {
+            x: max(20px, parent.width * 0.13);
+            y: 38px;
+            width: parent.width - max(40px, parent.width * 0.26);
+            height: 44px;
+            spacing: 12px;
+            alignment: center;
+
+            // Left AGENT badge (click to open/collapse chat)
+            Rectangle {
+                width: agent-toggle-row.preferred-width + 16px;
+                height: 40px;
+                y: 2px;
+                border-radius: FloworkTheme.radius-control;
+                background: root.chat-open ? FloworkTheme.glass-surface-selected
+                    : toggle-ta.has-hover ? FloworkTheme.glass-surface-hover
+                    : transparent;
+                border-width: root.chat-open ? 1px : 0px;
+                border-color: FloworkTheme.accent-primary-alpha-33;
+                animate background { duration: 120ms; easing: ease-out; }
+
+                agent-toggle-row := HorizontalLayout {
+                    x: 8px;
+                    spacing: 8px;
+                    alignment: center;
+
+                    Rectangle {
+                        width: 20px;
+                        height: 40px;
+                        background: transparent;
+                        AgentNodeIcon {
+                            y: (parent.height - self.height) / 2;
+                            icon-color: root.chat-open ? FloworkTheme.accent-primary-bright : FloworkTheme.accent-primary;
+                        }
+                    }
+
+                    Text {
+                        text: "AGENT";
+                        color: FloworkTheme.text-primary;
+                        font-size: 12px;
+                        font-weight: 600;
+                        letter-spacing: 0.9px;
+                        vertical-alignment: center;
+                    }
+
+                    Rectangle {
+                        width: 18px;
+                        height: 40px;
+                        background: transparent;
+                        WaveformIcon {
+                            y: (parent.height - self.height) / 2;
+                            active: root.chat-open || prompt-input.has-focus;
+                            icon-color: root.chat-open ? FloworkTheme.accent-primary-bright : FloworkTheme.accent-primary-alpha-80;
+                        }
+                    }
+                }
+
+                toggle-ta := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { root.toggle-chat(); }
+                }
+            }
+
+            // Center glowing prompt input field
+            Rectangle {
+                horizontal-stretch: 1;
+                height: 42px;
+                y: 1px;
+                border-radius: FloworkTheme.radius-md;
+                background: @linear-gradient(90deg, FloworkTheme.accent-primary-alpha-80 0%, FloworkTheme.accent-primary-bright-alpha-53 28%, #ffffff2e 65%, FloworkTheme.accent-secondary-alpha-40 100%);
+                drop-shadow-blur: prompt-input.has-focus ? 18px : 10px;
+                drop-shadow-color: prompt-input.has-focus ? FloworkTheme.accent-primary-alpha-27 : FloworkTheme.accent-primary-alpha-14;
+
+                Rectangle {
+                    x: 1.5px;
+                    y: 1.5px;
+                    width: parent.width - 3px;
+                    height: parent.height - 3px;
+                    border-radius: FloworkTheme.radius-control;
+                    background: @linear-gradient(180deg, FloworkTheme.glass-surface-deep 0%, FloworkTheme.desktop-bg 100%);
+
+                    HorizontalLayout {
+                        padding-left: 14px;
+                        padding-right: 10px;
+                        spacing: 8px;
+
+                        // Text input + placeholder
+                        Rectangle {
+                            horizontal-stretch: 1;
+                            background: transparent;
+
+                            if root.prompt-text == "" : Text {
+                                width: parent.width;
+                                height: parent.height;
+                                text: root.chat-open
+                                    ? "Prompt desktop agent... (e.g., \"build project and run sandbox\")"
+                                    : "Prompt desktop agent... (e.g., \"organize workspace and compile main_view\")";
+                                color: FloworkTheme.text-muted;
+                                font-size: 13px;
+                                vertical-alignment: center;
+                                overflow: elide;
+                            }
+
+                            prompt-input := TextInput {
+                                width: parent.width;
+                                height: parent.height;
+                                text <=> root.prompt-text;
+                                color: FloworkTheme.text-primary;
+                                font-size: 13px;
+                                single-line: true;
+                                vertical-alignment: center;
+                                selection-background-color: FloworkTheme.accent-primary-alpha-27;
+                                selection-foreground-color: #ffffff;
+
+                                accepted => {
+                                    root.submit-prompt(self.text);
+                                }
+                            }
+                        }
+
+                        // Mic icon (honestly dimmed: voice backend not wired)
+                        Rectangle {
+                            y: (parent.height - 26px) / 2;
+                            width: 26px;
+                            height: 26px;
+                            border-radius: FloworkTheme.radius-sm;
+                            opacity: 0.48;
+                            background: mic-ta.has-hover ? #ffffff10 : transparent;
+
+                            MicIcon {
+                                x: (parent.width - self.width) / 2;
+                                y: (parent.height - self.height) / 2;
+                                icon-color: FloworkTheme.text-secondary;
+                            }
+
+                            mic-ta := TouchArea {
+                                mouse-cursor: default;
+                                clicked => { root.mic-clicked(); }
+                            }
+                        }
+
+                        // Attach active file / workspace context button (real action)
+                        Rectangle {
+                            y: (parent.height - 26px) / 2;
+                            width: 26px;
+                            height: 26px;
+                            border-radius: FloworkTheme.radius-sm;
+                            background: root.has-attachment ? FloworkTheme.glass-surface-selected
+                                : clip-ta.has-hover ? #ffffff14
+                                : transparent;
+                            border-width: root.has-attachment ? 1px : 0px;
+                            border-color: FloworkTheme.accent-primary-alpha-47;
+
+                            PaperclipIcon {
+                                x: (parent.width - self.width) / 2;
+                                y: (parent.height - self.height) / 2;
+                                icon-color: root.has-attachment ? FloworkTheme.accent-primary-bright : FloworkTheme.text-secondary;
+                            }
+
+                            clip-ta := TouchArea {
+                                mouse-cursor: pointer;
+                                clicked => { root.toggle-attach-context(); }
+                            }
+                        }
+
+                        // Shortcut hint badge
+                        Rectangle {
+                            y: (parent.height - 22px) / 2;
+                            width: 34px;
+                            height: 22px;
+                            border-radius: FloworkTheme.radius-sm;
+                            background: #ffffff0e;
+                            border-width: 1px;
+                            border-color: #ffffff1a;
+
+                            Text {
+                                width: parent.width;
+                                height: parent.height;
+                                text: "↵";
+                                color: FloworkTheme.text-muted;
+                                font-size: 11px;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Right Send Button
+            Rectangle {
+                width: 40px;
+                height: 40px;
+                y: 2px;
+                border-radius: FloworkTheme.radius-panel;
+                background: root.prompt-text != ""
+                    ? (send-ta.has-hover ? FloworkTheme.accent-primary-bright : FloworkTheme.accent-primary)
+                    : (send-ta.has-hover ? FloworkTheme.glass-surface-hover : FloworkTheme.glass-surface-selected);
+                border-width: 1px;
+                border-color: root.prompt-text != "" ? FloworkTheme.accent-primary-bright-alpha-53 : #ffffff24;
+                animate background { duration: 110ms; easing: ease-out; }
+
+                SendArrowIcon {
+                    x: (parent.width - self.width) / 2 + 1px;
+                    y: (parent.height - self.height) / 2;
+                    icon-color: root.prompt-text != "" ? FloworkTheme.accent-primary-bright : FloworkTheme.text-secondary;
+                }
+
+                send-ta := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { root.submit-prompt(root.prompt-text); }
+                }
+            }
+        }
+    }
+}

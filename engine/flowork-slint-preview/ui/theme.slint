@@ -1,0 +1,92 @@
+// Shared, renderer-independent visual tokens for the Flowork desktop shell.
+// Glass surfaces use translucent colors; compositor blur remains optional.
+export global FloworkTheme {
+    // Spatial midnight-blue surfaces and cyan illumination
+    out property <color> desktop-bg: #070b12;
+    out property <color> desktop-glow: #38bdf824;
+    out property <color> top-panel-bg: #0b1420ee;
+    out property <color> top-panel-border: #6eb8dc55;
+
+    out property <color> start-btn-bg: #0b1624eb;
+    out property <color> start-btn-hover: #122436f0;
+    out property <color> start-btn-active: #173149f5;
+    out property <color> start-btn-border: #7dd3fc55;
+
+    // Translucent glass; opaque fallbacks avoid requiring compositor blur.
+    out property <color> glass-surface: #122031e8;
+    out property <color> glass-surface-deep: #09131ff5;
+    out property <color> glass-surface-hover: #1a3045f0;
+    out property <color> glass-surface-selected: #18364dcc;
+    out property <color> glass-surface-fallback: #101d2bf5;
+    out property <color> glass-border-subtle: #8bc9e833;
+    out property <color> glass-highlight: #d7f4ff16;
+    out property <color> glass-shadow: #000000cc;
+    out property <color> glass-shadow-soft: #00000080;
+    out property <color> scrim-bg: #000000d9;
+    out property <color> surface-card-top: #17304ad9;
+    out property <color> surface-card-bot: #09131ff0;
+    out property <string> font-ui: "Outfit";
+    out property <string> font-body: "Plus Jakarta Sans";
+
+    // Spatial cyan with a quieter blue supporting accent.
+    out property <color> accent-primary: #67e8f9;
+    out property <color> accent-primary-bright: #a5f3fc;
+    out property <color> accent-primary-glow: #67e8f933;
+    out property <color> accent-primary-alpha-00: #67e8f900;
+    out property <color> accent-primary-alpha-12: #67e8f91f;
+    out property <color> accent-primary-alpha-14: #67e8f924;
+    out property <color> accent-primary-alpha-17: #67e8f92b;
+    out property <color> accent-primary-alpha-20: #67e8f933;
+    out property <color> accent-primary-alpha-22: #67e8f938;
+    out property <color> accent-primary-alpha-27: #67e8f944;
+    out property <color> accent-primary-alpha-33: #67e8f955;
+    out property <color> accent-primary-alpha-40: #67e8f966;
+    out property <color> accent-primary-alpha-47: #67e8f977;
+    out property <color> accent-primary-alpha-53: #67e8f988;
+    out property <color> accent-primary-alpha-60: #67e8f999;
+    out property <color> accent-primary-alpha-67: #67e8f9aa;
+    out property <color> accent-primary-alpha-80: #67e8f9cc;
+    out property <color> accent-primary-bright-alpha-18: #a5f3fc30;
+    out property <color> accent-primary-bright-alpha-33: #a5f3fc55;
+    out property <color> accent-primary-bright-alpha-40: #a5f3fc66;
+    out property <color> accent-primary-bright-alpha-53: #a5f3fc88;
+    out property <color> accent-primary-bright-alpha-60: #a5f3fc99;
+    out property <color> accent-primary-bright-alpha-67: #a5f3fcaa;
+    out property <color> accent-primary-bright-alpha-91: #a5f3fce8;
+    out property <color> accent-secondary: #38bdf8;
+    out property <color> accent-secondary-glow: #38bdf824;
+    out property <color> accent-secondary-alpha-00: #38bdf800;
+    out property <color> accent-secondary-alpha-25: #38bdf840;
+    out property <color> accent-secondary-alpha-40: #38bdf866;
+    out property <color> accent-secondary-alpha-88: #38bdf8e0;
+
+    // Semantic colors remain distinct from the theme accent.
+    out property <color> accent-amber: #fbbf24;
+    out property <color> accent-amber-glow: #fbbf2424;
+    out property <color> accent-violet: #8b7cff;
+    out property <color> text-primary: #eaf5ff;
+    out property <color> text-secondary: #c4d5e4;
+    out property <color> text-muted: #8fa4b8;
+    out property <color> text-danger: #fda4af;
+    out property <color> danger-bg: #3b1728e6;
+    out property <color> danger-border: #fb718580;
+
+    // Curve scale for controls, cards, and desktop surfaces
+    out property <length> radius-xs: 4px;
+    out property <length> radius-sm: 6px;
+    out property <length> radius-chip: 8px;
+    out property <length> radius-control: 10px;
+    out property <length> radius-md: 14px;
+    out property <length> radius-search: 18px;
+    out property <length> radius-search-inner: 16px;
+    out property <length> radius-panel: 20px;
+    out property <length> radius-window: 24px;
+
+    // Consistent spacing scale
+    out property <length> space-1: 4px;
+    out property <length> space-2: 8px;
+    out property <length> space-3: 12px;
+    out property <length> space-4: 16px;
+    out property <length> space-6: 24px;
+    out property <length> space-8: 32px;
+}

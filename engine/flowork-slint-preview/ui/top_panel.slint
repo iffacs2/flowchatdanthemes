@@ -1,0 +1,326 @@
+import { FloworkTheme } from "theme.slint";
+import { StartStarIcon, OverviewIcon, WifiIcon, VolumeIcon, BatteryIcon } from "icons.slint";
+import { ScrollView } from "std-widgets.slint";
+
+export struct SystemStatusData {
+    clock-text: string,
+    wifi-label: string,
+    wifi-connected: bool,
+    wifi-is-placeholder: bool,
+    volume-percent: int,
+    volume-label: string,
+    volume-muted: bool,
+    volume-is-placeholder: bool,
+    volume-control-error: string,
+    battery-percent: int,
+    battery-label: string,
+    battery-is-placeholder: bool,
+}
+
+export struct RunningAppEntry {
+    window-id: string,
+    title: string,
+    focused: bool,
+}
+
+export component TopPanel inherits Rectangle {
+    in property <length> panel-height: 46px;
+    in property <bool> power-menu-open: false;
+    in property <bool> file-browser-open: false;
+    in property <bool> status-popover-open: false;
+    in property <SystemStatusData> status;
+    in property <[RunningAppEntry]> running-apps: [];
+
+    callback toggle-power-menu();
+    callback toggle-file-browser();
+    callback toggle-status-popover();
+    callback set-volume(float);
+    callback toggle-mute();
+    callback focus-app(string);
+    callback close-app(string);
+
+    height: root.panel-height;
+    background: FloworkTheme.top-panel-bg;
+
+    // Bottom 1px hairline border matching the reference panel
+    Rectangle {
+        x: 0px;
+        y: parent.height - 1px;
+        width: parent.width;
+        height: 1px;
+        background: FloworkTheme.top-panel-border;
+    }
+
+    HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 16px;
+        alignment: space-between;
+
+        // Left cluster: START button + Overview / File Browser toggle icon
+        HorizontalLayout {
+            spacing: 8px;
+            alignment: start;
+
+            // START button with keyboard focus & hover feedback
+            start-focus := FocusScope {
+                width: 84px;
+                height: root.panel-height;
+
+                key-pressed(event) => {
+                    if (event.text == Key.Return || event.text == " ") {
+                        root.toggle-power-menu();
+                        return accept;
+                    }
+                    return reject;
+                }
+
+                Rectangle {
+                    y: (parent.height - 30px) / 2;
+                    width: 84px;
+                    height: 30px;
+                    border-radius: FloworkTheme.radius-control;
+                    background: start-ta.pressed ? FloworkTheme.start-btn-active
+                        : (start-ta.has-hover || root.power-menu-open) ? FloworkTheme.start-btn-hover
+                        : FloworkTheme.start-btn-bg;
+                    border-width: start-focus.has-focus ? 1.5px : 1px;
+                    border-color: start-focus.has-focus ? FloworkTheme.accent-primary
+                        : root.power-menu-open ? FloworkTheme.accent-primary-alpha-33
+                        : FloworkTheme.start-btn-border;
+                    animate background { duration: 120ms; easing: ease-out; }
+                    animate border-color { duration: 120ms; easing: ease-out; }
+
+                    HorizontalLayout {
+                        alignment: center;
+                        spacing: 7px;
+                        padding-left: 8px;
+                        padding-right: 8px;
+
+                        Rectangle {
+                            width: 14px;
+                            height: 30px;
+                            background: transparent;
+                            StartStarIcon {
+                                y: (parent.height - self.height) / 2;
+                                icon-color: root.power-menu-open ? FloworkTheme.accent-primary-bright : FloworkTheme.text-primary;
+                            }
+                        }
+
+                        Text {
+                            text: "START";
+                            color: FloworkTheme.text-primary;
+                            font-size: 12.5px;
+                            font-weight: 600;
+                            letter-spacing: 0.7px;
+                            vertical-alignment: center;
+                        }
+                    }
+
+                    start-ta := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => { root.toggle-power-menu(); }
+                    }
+                }
+            }
+
+            // Overview / Flowork File Browser toggle button
+            overview-focus := FocusScope {
+                width: 32px;
+                height: root.panel-height;
+
+                key-pressed(event) => {
+                    if (event.text == Key.Return || event.text == " ") {
+                        root.toggle-file-browser();
+                        return accept;
+                    }
+                    return reject;
+                }
+
+                Rectangle {
+                    y: (parent.height - 30px) / 2;
+                    width: 32px;
+                    height: 30px;
+                    border-radius: FloworkTheme.radius-control;
+                    background: overview-ta.pressed ? FloworkTheme.start-btn-active
+                        : (overview-ta.has-hover || root.file-browser-open) ? FloworkTheme.glass-surface-selected
+                        : transparent;
+                    border-width: (overview-focus.has-focus || root.file-browser-open) ? 1px : 0px;
+                    border-color: overview-focus.has-focus ? FloworkTheme.accent-primary : FloworkTheme.accent-primary-alpha-40;
+                    animate background { duration: 120ms; easing: ease-out; }
+
+                    OverviewIcon {
+                        x: (parent.width - self.width) / 2;
+                        y: (parent.height - self.height) / 2;
+                        icon-color: root.file-browser-open ? FloworkTheme.accent-primary : FloworkTheme.text-primary;
+                    }
+
+                    overview-ta := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => { root.toggle-file-browser(); }
+                    }
+                }
+            }
+        }
+
+        ScrollView {
+            width: max(0px, root.width - 450px);
+            height: root.panel-height;
+            horizontal-scrollbar-policy: ScrollBarPolicy.as-needed;
+            vertical-scrollbar-policy: ScrollBarPolicy.as-needed;
+            mouse-drag-pan-enabled: true;
+            content-width: running-apps-row.preferred-width;
+            content-height: root.panel-height;
+
+            HorizontalLayout {
+                running-apps-row := HorizontalLayout {
+                    y: (parent.height - 30px) / 2;
+                    height: 30px;
+                    spacing: 6px;
+
+                    for app in root.running-apps : Rectangle {
+                        width: 144px;
+                        height: 28px;
+                        border-radius: FloworkTheme.radius-control;
+                        background: app.focused ? FloworkTheme.glass-surface-selected
+                            : app-ta.has-hover ? FloworkTheme.glass-surface-hover
+                            : FloworkTheme.glass-surface;
+                        border-width: app.focused ? 1px : 0px;
+                        border-color: app.focused ? FloworkTheme.accent-primary : #ffffff18;
+                        clip: true;
+
+                        HorizontalLayout {
+                            padding-left: 5px;
+                            padding-right: 4px;
+                            spacing: 2px;
+
+                            Rectangle {
+                                width: 106px;
+                                height: parent.height;
+                                background: transparent;
+
+                                Text {
+                                    x: 3px;
+                                    width: parent.width - 6px;
+                                    height: parent.height;
+                                    text: app.title;
+                                    color: app.focused ? FloworkTheme.text-primary : FloworkTheme.text-secondary;
+                                    font-size: 11.5px;
+                                    font-weight: app.focused ? 600 : 500;
+                                    vertical-alignment: center;
+                                    overflow: elide;
+                                }
+
+                                app-ta := TouchArea {
+                                    mouse-cursor: pointer;
+                                    clicked => { root.focus-app(app.window-id); }
+                                    pointer-event(event) => {
+                                        if (event.button == PointerEventButton.middle && event.kind == PointerEventKind.down) {
+                                            root.close-app(app.window-id);
+                                            return EventResult.accept;
+                                        }
+                                    }
+                                }
+                            }
+
+                            Rectangle {
+                                width: 22px;
+                                height: parent.height;
+                                border-radius: FloworkTheme.radius-xs;
+                                background: close-ta.has-hover ? #e05a6480 : transparent;
+
+                                Text {
+                                    text: "×";
+                                    color: close-ta.has-hover ? #ffffff : FloworkTheme.text-secondary;
+                                    font-size: 14px;
+                                    font-weight: 600;
+                                    horizontal-alignment: center;
+                                    vertical-alignment: center;
+                                }
+
+                                close-ta := TouchArea {
+                                    mouse-cursor: pointer;
+                                    clicked => { root.close-app(app.window-id); }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Right cluster: Wi-Fi, Volume, Battery, Clock (clickable to inspect real vs placeholder status)
+        status-focus := FocusScope {
+            height: root.panel-height;
+            width: 172px;
+
+            key-pressed(event) => {
+                if (event.text == Key.Return || event.text == " ") {
+                    root.toggle-status-popover();
+                    return accept;
+                }
+                return reject;
+            }
+
+            Rectangle {
+                y: (parent.height - 30px) / 2;
+                width: parent.width;
+                height: 30px;
+                border-radius: FloworkTheme.radius-control;
+                background: (status-ta.has-hover || root.status-popover-open) ? FloworkTheme.glass-surface-hover : transparent;
+                border-width: status-focus.has-focus ? 1px : 0px;
+                border-color: FloworkTheme.accent-primary;
+                animate background { duration: 120ms; easing: ease-out; }
+
+                HorizontalLayout {
+                    alignment: end;
+                    spacing: 13px;
+                    padding-left: 8px;
+                    padding-right: 6px;
+
+                    Rectangle {
+                        width: 17px;
+                        height: 30px;
+                        background: transparent;
+                        WifiIcon {
+                            y: (parent.height - self.height) / 2;
+                            icon-color: root.status.wifi-connected ? FloworkTheme.text-primary : FloworkTheme.text-muted;
+                        }
+                    }
+
+                    Rectangle {
+                        width: 17px;
+                        height: 30px;
+                        background: transparent;
+                        VolumeIcon {
+                            y: (parent.height - self.height) / 2;
+                            icon-color: root.status.volume-muted ? FloworkTheme.accent-amber : FloworkTheme.text-primary;
+                        }
+                    }
+
+                    Rectangle {
+                        width: 22px;
+                        height: 30px;
+                        background: transparent;
+                        BatteryIcon {
+                            y: (parent.height - self.height) / 2;
+                            level: root.status.battery-percent;
+                            icon-color: FloworkTheme.text-primary;
+                        }
+                    }
+
+                    Text {
+                        text: root.status.clock-text;
+                        color: FloworkTheme.text-primary;
+                        font-size: 13.5px;
+                        font-weight: 500;
+                        vertical-alignment: center;
+                    }
+                }
+
+                status-ta := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { root.toggle-status-popover(); }
+                }
+            }
+        }
+    }
+}

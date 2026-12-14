@@ -1,0 +1,118 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2560 1440" width="2560" height="1440">
+  <defs>
+    <radialGradient id="bg-base" cx="46%" cy="52%" r="72%">
+      <stop offset="0%" stop-color="#0d1729"/>
+      <stop offset="45%" stop-color="#070d19"/>
+      <stop offset="100%" stop-color="#03060d"/>
+    </radialGradient>
+    <radialGradient id="glow-cyan" cx="56%" cy="46%" r="34%">
+      <stop offset="0%" stop-color="#38e4f5" stop-opacity="0.34"/>
+      <stop offset="45%" stop-color="#1cb6d6" stop-opacity="0.12"/>
+      <stop offset="100%" stop-color="#08111f" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glow-amber" cx="80%" cy="38%" r="28%">
+      <stop offset="0%" stop-color="#f2b263" stop-opacity="0.28"/>
+      <stop offset="50%" stop-color="#c97d3b" stop-opacity="0.10"/>
+      <stop offset="100%" stop-color="#08111f" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glow-violet" cx="12%" cy="66%" r="30%">
+      <stop offset="0%" stop-color="#7c6bff" stop-opacity="0.30"/>
+      <stop offset="50%" stop-color="#4e40b5" stop-opacity="0.10"/>
+      <stop offset="100%" stop-color="#060a14" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="ribbon-main" x1="0%" y1="75%" x2="100%" y2="25%">
+      <stop offset="0%" stop-color="#7b68ff" stop-opacity="0.72"/>
+      <stop offset="28%" stop-color="#3cd7ef" stop-opacity="0.88"/>
+      <stop offset="62%" stop-color="#53ebfa" stop-opacity="0.92"/>
+      <stop offset="86%" stop-color="#efb369" stop-opacity="0.82"/>
+      <stop offset="100%" stop-color="#d48947" stop-opacity="0.45"/>
+    </linearGradient>
+    <linearGradient id="ribbon-warm" x1="8%" y1="80%" x2="96%" y2="22%">
+      <stop offset="0%" stop-color="#a56c43" stop-opacity="0.24"/>
+      <stop offset="32%" stop-color="#e7a55b" stop-opacity="0.62"/>
+      <stop offset="66%" stop-color="#5be4f2" stop-opacity="0.65"/>
+      <stop offset="100%" stop-color="#f4bc74" stop-opacity="0.76"/>
+    </linearGradient>
+    <linearGradient id="ribbon-soft" x1="0%" y1="60%" x2="100%" y2="40%">
+      <stop offset="0%" stop-color="#6b5cff" stop-opacity="0.35"/>
+      <stop offset="50%" stop-color="#2ecde2" stop-opacity="0.48"/>
+      <stop offset="100%" stop-color="#e9a95f" stop-opacity="0.35"/>
+    </linearGradient>
+    <filter id="soft-blur" x="-15%" y="-15%" width="130%" height="130%">
+      <feGaussianBlur stdDeviation="16"/>
+    </filter>
+    <filter id="node-glow" x="-100%" y="-100%" width="300%" height="300%">
+      <feGaussianBlur stdDeviation="5"/>
+    </filter>
+  </defs>
+
+  <!-- Deep midnight navy backdrop -->
+  <rect width="2560" height="1440" fill="url(#bg-base)"/>
+  <rect width="2560" height="1440" fill="url(#glow-violet)"/>
+  <rect width="2560" height="1440" fill="url(#glow-cyan)"/>
+  <rect width="2560" height="1440" fill="url(#glow-amber)"/>
+
+  <!-- Subtle geometric constellation wireframe (lower-left & upper-right) -->
+  <g stroke="#4ac6df" stroke-opacity="0.14" stroke-width="1.2" fill="none">
+    <polygon points="120,620 450,670 300,980"/>
+    <polygon points="450,670 690,890 300,980"/>
+    <polygon points="300,980 540,1220 260,1320"/>
+    <polygon points="120,620 -40,860 300,980"/>
+    <polygon points="1840,80 2140,60 2020,310"/>
+    <polygon points="2140,60 2360,140 2210,340"/>
+    <polygon points="2020,310 2210,340 1980,490"/>
+    <polygon points="2210,340 2480,460 2360,720"/>
+    <polygon points="2360,720 2180,820 2330,890"/>
+  </g>
+  <g fill="#6de8f7">
+    <circle cx="450" cy="670" r="4" opacity="0.65" filter="url(#node-glow)"/>
+    <circle cx="450" cy="670" r="2.2" opacity="0.9"/>
+    <circle cx="375" cy="1005" r="5" opacity="0.7" filter="url(#node-glow)"/>
+    <circle cx="375" cy="1005" r="2.4" opacity="0.95"/>
+    <circle cx="2210" cy="340" r="5.5" opacity="0.7" filter="url(#node-glow)"/>
+    <circle cx="2210" cy="340" r="2.5" opacity="0.95"/>
+    <circle cx="2140" cy="60" r="4" opacity="0.55" filter="url(#node-glow)"/>
+    <circle cx="2360" cy="720" r="4" opacity="0.55" filter="url(#node-glow)"/>
+  </g>
+
+  <!-- Soft atmospheric ribbon bands -->
+  <g fill="none" filter="url(#soft-blur)">
+    <path d="M -80,960 C 260,760 520,1040 940,940 C 1320,850 1480,470 1840,560 C 2120,630 2320,420 2640,340" stroke="url(#ribbon-main)" stroke-width="58" opacity="0.34"/>
+    <path d="M -60,1040 C 360,920 600,720 1020,860 C 1380,980 1640,620 2020,540 C 2280,485 2440,390 2640,260" stroke="url(#ribbon-warm)" stroke-width="46" opacity="0.28"/>
+    <path d="M 0,540 C 380,620 680,440 1120,560 C 1480,660 1880,940 2560,680" stroke="url(#ribbon-soft)" stroke-width="34" opacity="0.22"/>
+  </g>
+
+  <!-- Fine parallel luminous filament wave lines (primary cyan-violet-amber mesh) -->
+  <g fill="none" stroke="url(#ribbon-main)" stroke-linecap="round">
+    <path d="M -80,790 C 240,690 480,1090 860,1070 C 1220,1050 1440,420 1810,485 C 2110,538 2310,630 2640,420" stroke-width="2.1" opacity="0.88"/>
+    <path d="M -80,812 C 246,712 486,1104 868,1084 C 1230,1064 1450,438 1818,504 C 2118,556 2318,644 2640,440" stroke-width="1.6" opacity="0.72"/>
+    <path d="M -80,834 C 252,734 492,1118 876,1098 C 1240,1078 1460,456 1826,522 C 2126,574 2326,658 2640,460" stroke-width="1.35" opacity="0.60"/>
+    <path d="M -80,856 C 258,756 498,1132 884,1112 C 1250,1092 1470,474 1834,540 C 2134,592 2334,672 2640,480" stroke-width="1.2" opacity="0.50"/>
+    <path d="M -80,878 C 264,778 504,1146 892,1126 C 1260,1106 1480,492 1842,558 C 2142,610 2342,686 2640,500" stroke-width="1.05" opacity="0.42"/>
+    <path d="M -80,900 C 270,800 510,1160 900,1140 C 1270,1120 1490,510 1850,576 C 2150,628 2350,700 2640,520" stroke-width="0.95" opacity="0.34"/>
+    <path d="M -80,922 C 276,822 516,1174 908,1154 C 1280,1134 1500,528 1858,594 C 2158,646 2358,714 2640,540" stroke-width="0.85" opacity="0.28"/>
+    <path d="M -80,944 C 282,844 522,1188 916,1168 C 1290,1148 1510,546 1866,612 C 2166,664 2366,728 2640,560" stroke-width="0.75" opacity="0.22"/>
+  </g>
+
+  <!-- Secondary crossing amber-to-cyan silk wave -->
+  <g fill="none" stroke="url(#ribbon-warm)" stroke-linecap="round">
+    <path d="M -60,1060 C 310,960 540,730 940,875 C 1320,1012 1560,645 1960,575 C 2240,526 2420,400 2640,285" stroke-width="2.0" opacity="0.82"/>
+    <path d="M -60,1082 C 316,982 548,748 948,892 C 1328,1028 1568,664 1968,592 C 2248,544 2428,418 2640,305" stroke-width="1.45" opacity="0.62"/>
+    <path d="M -60,1104 C 322,1004 556,766 956,909 C 1336,1044 1576,683 1976,609 C 2256,562 2436,436 2640,325" stroke-width="1.15" opacity="0.46"/>
+    <path d="M -60,1126 C 328,1026 564,784 964,926 C 1344,1060 1584,702 1984,626 C 2264,580 2444,454 2640,345" stroke-width="0.95" opacity="0.34"/>
+    <path d="M -60,1148 C 334,1048 572,802 972,943 C 1352,1076 1592,721 1992,643 C 2272,598 2452,472 2640,365" stroke-width="0.8" opacity="0.24"/>
+  </g>
+
+  <!-- Subtle glowing dust particles -->
+  <g fill="#d8f9ff" opacity="0.72">
+    <circle cx="510" cy="842" r="1.8"/>
+    <circle cx="672" cy="918" r="1.4"/>
+    <circle cx="1095" cy="858" r="2.0"/>
+    <circle cx="1220" cy="744" r="1.6"/>
+    <circle cx="1430" cy="618" r="2.2"/>
+    <circle cx="1595" cy="672" r="1.5"/>
+    <circle cx="1760" cy="645" r="1.9"/>
+    <circle cx="1985" cy="596" r="1.6"/>
+    <circle cx="2150" cy="540" r="1.4"/>
+  </g>
+</svg>
